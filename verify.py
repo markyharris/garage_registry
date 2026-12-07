@@ -1236,7 +1236,7 @@ def menu_of(html):
 
 
 home_href = "/r/fiat-x1-9/"
-admin_link = '<a href="/admin/">Admin</a>'
+admin_link = '<a href="/admin/" target="_blank" rel="noopener">Admin</a>'
 for label, url in (
     ("list", "/r/fiat-x1-9/"),
     ("detail", f"/r/fiat-x1-9/cars/{car106.pk}/"),

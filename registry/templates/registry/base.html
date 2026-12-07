@@ -66,7 +66,7 @@
     <a href="{% url 'registry:registry_summary' registry.slug %}">Summary</a>
     <a href="{% url 'registry:registry_research' registry.slug %}">Research</a>
     <a href="{% url 'registry:car_add' registry.slug %}">Add a car</a>
-    {% if registry|can_moderate:user %}<a href="{% url 'admin:index' %}">Admin</a>{% endif %}
+    {% if registry|can_moderate:user %}<a href="{% url 'admin:index' %}" target="_blank" rel="noopener">Admin</a>{% endif %}
   </nav>
   {% endif %}
 </header>
