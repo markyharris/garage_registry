@@ -1,0 +1,48 @@
+{% extends "registry/base.html" %}
+{% block title %}{{ registry.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:home' %}">&larr; All registries</a></p>
+<h1>{{ registry.name }}</h1>
+{% if registry.description %}<p>{{ registry.description }}</p>{% endif %}
+<p><a href="{% url 'registry:registry_summary' registry.slug %}">Summary statistics</a> — totals and breakdowns for this registry, with no owner details.</p>
+
+<form method="get" action="">
+  <input type="search" name="q" value="{{ query }}" placeholder="Search VIN, owner, country, or year">
+  <button type="submit">Search</button>
+  {% if query %}<a href="{% url 'registry:car_list' registry.slug %}">Clear</a>{% endif %}
+</form>
+
+<p class="muted">{{ page.paginator.count }} car{{ page.paginator.count|pluralize }} found</p>
+
+<table>
+  <thead>
+    <tr><th>Year</th><th>VIN / chassis</th><th>Owner</th><th>Location</th><th>Status</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for car in page %}
+    <tr>
+      <td>{{ car.year }}</td>
+      <td>{{ car.vin }}</td>
+      <td>{% if car.show_owner_name %}{{ car.owner_name }}{% endif %}</td>
+      <td>{% if car.show_city and car.city %}{{ car.city }}, {% endif %}{{ car.state }}{% if car.state and car.country %}, {% endif %}{{ car.country }}</td>
+      <td>{% if car.status != "unknown" %}{{ car.get_status_display }}{% endif %}</td>
+      <td><a href="{% url 'registry:car_detail' registry.slug car.pk %}">Details</a></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6">No cars match.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<div class="pagination">
+  {% if page.has_previous %}
+    <a href="?q={{ query }}&page=1">&laquo; First</a>
+    <a href="?q={{ query }}&page={{ page.previous_page_number }}">Previous</a>
+  {% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}
+    <a href="?q={{ query }}&page={{ page.next_page_number }}">Next</a>
+    <a href="?q={{ query }}&page={{ page.paginator.num_pages }}">Last &raquo;</a>
+  {% endif %}
+</div>
+{% endblock %}

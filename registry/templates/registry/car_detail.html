@@ -1,0 +1,50 @@
+{% extends "registry/base.html" %}
+{% block title %}{{ car.year }} {{ registry.make }} {{ registry.model }} — {{ car.vin }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:car_list' registry.slug %}">&larr; Back to {{ registry.name }}</a></p>
+<h1>{{ car.year }} {{ registry.make }} {{ registry.model }}</h1>
+<p class="muted">{{ car.title_designation }}</p>
+
+{% if car.photos.all %}
+<div class="card photos">
+  {% for photo in car.photos.all %}
+    <figure>
+      <img src="{{ photo.image.url }}" alt="Photo of {{ car.vin }}">
+      {% if photo.caption %}<figcaption>{{ photo.caption }}</figcaption>{% endif %}
+    </figure>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <dl>
+    <dt>VIN / chassis number</dt><dd>{{ car.vin }}</dd>
+    <dt>Year</dt><dd>{{ car.year }}</dd>
+    <dt>Build date</dt><dd>{{ car.build_date }}</dd>
+    <dt>Status</dt><dd>{% if car.status == "unknown" %}Not yet known{% else %}{{ car.get_status_display }}{% endif %}</dd>
+    {% if car.variant %}<dt>Variant</dt><dd>{{ car.variant }}</dd>{% endif %}
+    {% if car.show_owner_name %}<dt>Owner</dt><dd>{{ car.owner_name }}</dd>{% endif %}
+    <dt>Location</dt><dd>{% if car.show_city and car.city %}{{ car.city }}, {% endif %}{{ car.state }}{% if car.state and car.country %}, {% endif %}{{ car.country }}</dd>
+    <dt>Registered</dt><dd>{{ car.registered }}</dd>
+    <dt>Titled</dt><dd>{{ car.titled }}</dd>
+    <dt>Engine size</dt><dd>{{ car.engine_size }}</dd>
+    {% if car.engine_number %}<dt>Engine number</dt><dd>{{ car.engine_number }}</dd>{% endif %}
+    {% if car.body_number %}<dt>Body number</dt><dd>{{ car.body_number }}</dd>{% endif %}
+    {% if car.transmission != "unknown" %}<dt>Transmission</dt><dd>{{ car.get_transmission_display }}</dd>{% endif %}
+    <dt>Fuel delivery</dt><dd>{{ car.fuel_delivery }}</dd>
+    <dt>Mileage</dt><dd>{% if car.mileage != None %}{{ car.mileage }}{% endif %}</dd>
+    <dt>Original colors</dt><dd>{{ car.orig_color_ext }} exterior / {{ car.orig_color_int }} interior</dd>
+    <dt>Current colors</dt><dd>{{ car.curr_color_ext }} exterior / {{ car.curr_color_int }} interior</dd>
+    {% if car.url %}<dt>Owner web page</dt><dd><a href="{{ car.url }}" rel="nofollow noopener">{{ car.url }}</a></dd>{% endif %}
+    <dt>Date entered</dt><dd>{{ car.date_entered }}</dd>
+    <dt>Last changed</dt><dd>{{ car.date_changed }}</dd>
+  </dl>
+</div>
+
+{% if car.history %}
+<div class="card">
+  <h2>History</h2>
+  <p class="history">{{ car.history }}</p>
+</div>
+{% endif %}
+{% endblock %}

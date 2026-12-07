@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Vehicle Registries{% endblock %}</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #222; background: #f7f7f5; }
+  header { background: #274156; color: #fff; padding: 0.9rem 1.2rem; }
+  header a { color: #fff; text-decoration: none; }
+  header .site-name { font-size: 1.25rem; font-weight: 600; }
+  header nav { float: right; font-size: 0.95rem; }
+  main { max-width: 960px; margin: 0 auto; padding: 1.2rem; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid #e5e5e0; vertical-align: top; }
+  th { background: #eef1f3; }
+  dl { display: grid; grid-template-columns: 190px 1fr; row-gap: 0.35rem; }
+  dt { font-weight: 600; color: #555; }
+  dd { margin: 0; }
+  .photos img { max-width: 420px; width: 100%; height: auto; border: 1px solid #ccc; border-radius: 4px; }
+  .photos figure { margin: 0 0 1rem 0; }
+  .pagination { margin: 1rem 0; }
+  .pagination a, .pagination span { margin-right: 0.6rem; }
+  input[type="search"] { padding: 0.45rem; width: 320px; max-width: 80%; }
+  button { padding: 0.45rem 0.9rem; }
+  .muted { color: #666; }
+  .history { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <a class="site-name" href="{% url 'registry:home' %}">Vehicle Registries</a>
+  <nav>
+    {% if user.is_authenticated %}
+      Signed in as {{ user.username }} ·
+      <form method="post" action="{% url 'logout' %}" style="display:inline">
+        {% csrf_token %}<button type="submit" style="padding:0.15rem 0.5rem">Log out</button>
+      </form>
+    {% else %}
+      <a href="{% url 'login' %}">Log in</a>
+    {% endif %}
+  </nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

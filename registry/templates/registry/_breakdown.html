@@ -1,0 +1,15 @@
+<div class="card">
+  <h2 style="margin-top:0">{{ title }}</h2>
+  <table>
+    <thead>
+      <tr><th>{{ heading }}</th><th>Cars</th><th>Share of registry</th></tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      <tr><td>{{ row.label }}</td><td>{{ row.count }}</td><td>{{ row.pct|floatformat:1 }}%</td></tr>
+    {% empty %}
+      <tr><td colspan="3">No data.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,184 @@
+from django.conf import settings
+from django.db import models
+
+
+class Registry(models.Model):
+    """A registry for one make/model of vehicle (e.g. the Fiat X1/9 registry).
+
+    The platform is multi-model from the start: each Registry is an
+    independent collection of cars with its own moderators.
+    """
+
+    name = models.CharField(max_length=200)
+    slug = models.SlugField(unique=True)
+    make = models.CharField(max_length=100)
+    model = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
+    moderators = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="moderated_registries",
+        help_text="Users who can moderate entries in this registry.",
+    )
+
+    class Meta:
+        verbose_name_plural = "registries"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Car(models.Model):
+    """One vehicle in a registry.
+
+    Fields mirror the legacy DaDaBIK `xregistry` table. Messy legacy values
+    (years, build dates) are kept as text on purpose.
+    """
+
+    class Status(models.TextChoices):
+        DRIVING = "driving", "Driving / on the road"
+        PROJECT = "project", "Project / restoration"
+        PARTS = "parts", "Parts car"
+        SCRAPPED = "scrapped", "Scrapped / destroyed"
+        SOLD_ABROAD = "sold_abroad", "Sold / exported"
+        UNKNOWN = "unknown", "Unknown"
+
+    class Transmission(models.TextChoices):
+        MANUAL_4 = "manual_4", "4-speed manual"
+        MANUAL_5 = "manual_5", "5-speed manual"
+        AUTOMATIC = "automatic", "Automatic"
+        OTHER = "other", "Other"
+        UNKNOWN = "unknown", "Unknown"
+
+    class ModerationStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    registry = models.ForeignKey(
+        Registry, on_delete=models.CASCADE, related_name="cars"
+    )
+    legacy_id = models.IntegerField(
+        null=True, blank=True, db_index=True,
+        help_text="Row id in the legacy database, if imported.",
+    )
+
+    vin = models.CharField("VIN / chassis number", max_length=100, blank=True)
+    year = models.CharField(max_length=20, blank=True)
+    country = models.CharField(max_length=100, blank=True)
+    state = models.CharField(max_length=100, blank=True)
+    title_designation = models.CharField(max_length=200, blank=True)
+    owner_name = models.CharField(
+        max_length=200, blank=True,
+        help_text="Owner name as shown publicly in the registry.",
+    )
+    registered = models.CharField(max_length=20, blank=True)
+    titled = models.CharField(max_length=20, blank=True)
+    history = models.TextField(blank=True)
+    url = models.CharField("Owner web page", max_length=500, blank=True)
+    engine_size = models.CharField(max_length=50, blank=True)
+    fuel_delivery = models.CharField(max_length=50, blank=True)
+    build_date = models.CharField(max_length=50, blank=True)
+    orig_color_int = models.CharField("Original interior color", max_length=100, blank=True)
+    orig_color_ext = models.CharField("Original exterior color", max_length=100, blank=True)
+    curr_color_int = models.CharField("Current interior color", max_length=100, blank=True)
+    curr_color_ext = models.CharField("Current exterior color", max_length=100, blank=True)
+    mileage = models.IntegerField(null=True, blank=True)
+    date_entered = models.DateField(null=True, blank=True)
+    date_changed = models.DateField(null=True, blank=True)
+
+    # Fields added Dec 2026, beyond the legacy table. Legacy imports leave
+    # them at these defaults (status/transmission unknown, moderation
+    # approved — the importer sets that explicitly) until owners fill
+    # them in.
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.UNKNOWN,
+        help_text="What state the car is in today, as far as anyone knows.",
+    )
+    variant = models.CharField(
+        "Market / trim variant", max_length=100, blank=True,
+        help_text='e.g. "US-spec" or "Euro-spec" for the X1/9.',
+    )
+    transmission = models.CharField(
+        max_length=20, choices=Transmission.choices, default=Transmission.UNKNOWN,
+    )
+    engine_number = models.CharField(max_length=100, blank=True)
+    body_number = models.CharField(
+        max_length=100, blank=True,
+        help_text="Coachbuilder body number (the Bertone number on an X1/9).",
+    )
+    city = models.CharField(max_length=100, blank=True)
+
+    # Owner display preferences for public pages.
+    show_owner_name = models.BooleanField(
+        default=True,
+        help_text="Show the owner name on public pages. The legacy "
+                  "registry displayed names, so imported cars keep this on.",
+    )
+    show_city = models.BooleanField(
+        default=False,
+        help_text="Show the city on public pages (state/country still show).",
+    )
+    allow_contact = models.BooleanField(
+        default=False,
+        help_text="Let visitors contact the owner through the site (phase 2).",
+    )
+
+    moderation_status = models.CharField(
+        max_length=20, choices=ModerationStatus.choices,
+        default=ModerationStatus.PENDING,
+        help_text="New submissions start as pending; legacy imports are "
+                  "approved by the importer.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    # Legacy bookkeeping, not shown publicly.
+    legacy_user_id = models.CharField(max_length=100, blank=True)
+    legacy_picture = models.CharField(
+        "Legacy picture filename", max_length=255, blank=True,
+        help_text="Filename recorded in the legacy database, if any.",
+    )
+
+    # NEVER render this in a public template. It exists only in the admin,
+    # to support a future "claim your car" flow that matches owners by email.
+    owner_email_private = models.EmailField(
+        blank=True,
+        help_text="Admin only. Never shown publicly.",
+    )
+    claimed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="claimed_cars",
+        help_text="Site account that has claimed this car (phase 2).",
+    )
+
+    class Meta:
+        ordering = ["legacy_id", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["registry", "legacy_id"],
+                name="unique_legacy_id_per_registry",
+            )
+        ]
+
+    def __str__(self):
+        label = self.vin or f"car #{self.pk}"
+        return f"{self.year} {label}".strip()
+
+
+class Photo(models.Model):
+    """A photo of a car. A car can have any number of photos."""
+
+    car = models.ForeignKey(Car, on_delete=models.CASCADE, related_name="photos")
+    image = models.ImageField(upload_to="cars/")
+    caption = models.CharField(max_length=255, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return f"Photo of {self.car} ({self.image.name})"

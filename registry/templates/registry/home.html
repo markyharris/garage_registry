@@ -1,0 +1,17 @@
+{% extends "registry/base.html" %}
+{% block title %}Vehicle Registries{% endblock %}
+{% block content %}
+<h1>Vehicle registries</h1>
+<p class="muted">Owner registries for classic and collectible vehicles. Pick a registry to browse its cars.</p>
+<p class="muted">{{ total_registries }} registr{{ total_registries|pluralize:"y,ies" }} · {{ total_cars }} car{{ total_cars|pluralize }} in total.</p>
+{% for registry in registries %}
+  <div class="card">
+    <h2 style="margin-top:0"><a href="{% url 'registry:car_list' registry.slug %}">{{ registry.name }}</a></h2>
+    <p><strong>{{ registry.make }} {{ registry.model }}</strong> — {{ registry.car_count }} car{{ registry.car_count|pluralize }} registered</p>
+    {% if registry.description %}<p>{{ registry.description }}</p>{% endif %}
+    <p><a href="{% url 'registry:registry_summary' registry.slug %}">Summary statistics</a> — totals and breakdowns, no owner details.</p>
+  </div>
+{% empty %}
+  <p>No registries yet.</p>
+{% endfor %}
+{% endblock %}
