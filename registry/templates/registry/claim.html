@@ -1,0 +1,27 @@
+{% extends "registry/base.html" %}
+{% block title %}Claim this car — {{ registry.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:car_detail' registry.slug car.pk %}">&larr; Back to the car</a></p>
+<h1>Claim this {{ car.year }} {{ registry.make }} {{ registry.model }}</h1>
+<p>If this is your car, claiming it puts its record on your account
+so you can keep it up to date.</p>
+<p>If your account uses the email address the registry already has on
+file for this car <em>and</em> that address is verified, the claim
+goes through right away. Otherwise it goes to the registry's
+moderators, who will check it — a note about how you know the car
+helps them.</p>
+{% if not email_verified %}
+<div class="card">
+  <p><strong>Your email address isn't verified yet.</strong>
+  Until it is, every claim goes to the moderators — verification is
+  what makes a matching address proof the car is yours. Check your
+  inbox for the verification link, or resend it from
+  <a href="{% url 'registry:my_cars' %}">My cars</a>.</p>
+</div>
+{% endif %}
+<form method="post" action="">
+  {% csrf_token %}
+  <table>{{ form.as_table }}</table>
+  <button type="submit">Submit claim</button>
+</form>
+{% endblock %}

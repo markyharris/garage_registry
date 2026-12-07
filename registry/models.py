@@ -20,6 +20,14 @@ class Registry(models.Model):
         related_name="moderated_registries",
         help_text="Users who can moderate entries in this registry.",
     )
+    auto_approve_cars = models.BooleanField(
+        default=False,
+        help_text="When on, new car submissions to this registry are "
+                  "approved (publicly visible) immediately, with no "
+                  "moderator step. When off (the default), submissions "
+                  "wait in the moderation queue. Does not affect the "
+                  "claim-your-car flow.",
+    )
 
     class Meta:
         verbose_name_plural = "registries"
@@ -41,6 +49,7 @@ class Car(models.Model):
         PROJECT = "project", "Project / restoration"
         PARTS = "parts", "Parts car"
         SCRAPPED = "scrapped", "Scrapped / destroyed"
+        SOLD = "sold", "Sold"
         SOLD_ABROAD = "sold_abroad", "Sold / exported"
         UNKNOWN = "unknown", "Unknown"
 
@@ -154,6 +163,14 @@ class Car(models.Model):
         related_name="claimed_cars",
         help_text="Site account that has claimed this car (phase 2).",
     )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="submitted_cars",
+        help_text="Site account that submitted this car through the web "
+                  "form (blank for legacy imports).",
+    )
 
     class Meta:
         ordering = ["legacy_id", "id"]
@@ -182,3 +199,116 @@ class Photo(models.Model):
 
     def __str__(self):
         return f"Photo of {self.car} ({self.image.name})"
+
+
+class ClaimRequest(models.Model):
+    """A user's request to claim a car as theirs, for moderator review.
+
+    Created only when the claimant's account email does NOT match the
+    car's private on-file email (a match claims instantly, with no
+    request stored). The on-file email itself is never copied onto the
+    request, so the moderation queue can render requests freely without
+    exposing it.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    car = models.ForeignKey(
+        Car, on_delete=models.CASCADE, related_name="claim_requests"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="claim_requests",
+    )
+    note = models.TextField(
+        blank=True,
+        help_text="Claimant's note for the moderators (e.g. how they "
+                  "know this car).",
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="decided_claim_requests",
+    )
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Claim by {self.user} on {self.car} ({self.status})"
+
+
+class AccountProfile(models.Model):
+    """Per-account state that doesn't belong on the auth user.
+
+    Email verification: `email_verified` records that the address in
+    `verified_email` proved it could receive mail (clicked the link we
+    sent). Verification counts only while the account's current email
+    still equals `verified_email`, so changing the address un-verifies
+    the account until the new one is confirmed. Instant claims and
+    auto-approved submissions are gated on this — an unverified
+    account proves nothing about who owns an email address.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="profile",
+    )
+    email_verified = models.BooleanField(default=False)
+    verified_email = models.EmailField(blank=True)
+
+    def __str__(self):
+        state = "verified" if self.email_verified else "unverified"
+        return f"Profile for {self.user} ({state})"
+
+
+class Flag(models.Model):
+    """A visitor's report of an issue with a car's public record.
+
+    Part of the exception-only moderation model: records need no
+    routine review, but anyone signed in can flag a problem (wrong
+    data, a car that isn't theirs being shown, anything) and a
+    moderator then looks at just that car.
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        CLOSED = "closed", "Closed"
+
+    car = models.ForeignKey(Car, on_delete=models.CASCADE, related_name="flags")
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="flags_filed",
+    )
+    note = models.TextField(
+        help_text="What looks wrong with this record.",
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.OPEN
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="flags_closed",
+    )
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Flag on {self.car} by {self.reporter} ({self.status})"

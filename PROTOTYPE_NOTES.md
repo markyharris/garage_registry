@@ -16,13 +16,22 @@ registries** (one per make/model), each with its own cars and moderators.
 app/
   config/                 Django project settings/URLs
   registry/               The registry app
-    models.py             Registry, Car, Photo
-    views.py              Home, car list (search + pagination), car detail,
-                          per-registry summary statistics
+    models.py             Registry, Car, Photo, ClaimRequest, Flag,
+                          AccountProfile
+    views.py              Public pages (home, list, detail, summary)
+                          plus phase 2: signup, email verification,
+                          claims, My cars, owner editing, submissions,
+                          photo uploads, moderation queue
+    forms.py              Signup / claim / edit / submission / photo /
+                          flag forms
+    tokens.py             Email-verification token generator
     templates/registry/   base / home / car_list / car_detail /
-                          registry_summary (+ _breakdown table include)
+                          registry_summary (+ _breakdown table include),
+                          signup / claim / my_cars / car_add / car_edit /
+                          moderation / flag
     management/commands/import_legacy.py   Legacy dump importer
-  templates/registration/ Login page (Django auth URLs are wired)
+  templates/registration/ Login + password-reset pages (Django auth
+                          URLs are wired)
   media/cars/             Imported car photos (84 files)
   verify.py               End-to-end verification checks
   db.sqlite3              Local database with the imported data
@@ -30,20 +39,25 @@ app/
 
 ## Data model
 
-- **Registry** — name, slug, make, model, description, and a
-  `moderators` many-to-many to users (per-registry moderation, phase 2
-  will enforce it).
+- **Registry** — name, slug, make, model, description, a
+  `moderators` many-to-many to users (per-registry moderation,
+  enforced by the phase 2 moderation queue), and `auto_approve_cars`
+  (phase 2, default **off**): when on, new car submissions from
+  verified accounts are published immediately.
 - **Car** — belongs to a Registry. Carries every field from the legacy
   table (VIN, year and build date kept as text because the legacy values
   are messy), plus:
   - `owner_email_private` — the legacy email, stored **admin-only** and
-    never rendered in any public template. It exists to support a future
-    claim-your-car flow that matches owners by email.
-  - `claimed_by` — nullable FK to a user account (unused until phase 2).
+    never rendered in any public template. It exists to support the
+    claim-your-car flow that matches owners by email (phase 2).
+  - `claimed_by` — nullable FK to the user account that owns the car
+    on the site; `submitted_by` — the account that submitted the car
+    through the web form (blank for legacy imports).
   - `legacy_id` — the row id in the old database.
   - Fields added beyond the legacy table (Dec 2026, at Mark's request):
-    - `status` — driving / project / parts / scrapped / sold-abroad /
-      unknown (default **unknown**).
+    - `status` — driving / project / parts / scrapped / sold /
+      sold-abroad / unknown (default **unknown**; "sold" added in
+      phase 2 for the mark-as-sold action).
     - `variant` — free-text market/trim variant (e.g. "US-spec"),
       blank by default; free text keeps it model-agnostic.
     - `transmission` — 4-speed manual / 5-speed manual / automatic /
@@ -98,7 +112,7 @@ To rebuild from scratch:
 ```bash
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py import_legacy
-.venv/bin/python verify.py        # 64 end-to-end checks
+.venv/bin/python verify.py        # 144 end-to-end checks
 ```
 
 ## Admin
@@ -138,16 +152,129 @@ To rebuild from scratch:
   once opted in — then deleted, leaving the count at 266.
 - Login page and admin are wired; the admin login above works.
 
-## Deliberately left for phase 2
+- Login page and admin are wired; the admin login above works.
+- Phase 2 adds 80 further checks (144 total, all passing): the full
+  account/claim/moderation/submission/upload/lifecycle flows below,
+  ending with a scan of every page — old and new, including My cars,
+  claim, report and moderation-queue pages — proving none of the 205
+  private emails and no opted-out owner name appears anywhere. The
+  phase 2 checks clean up after themselves (test users, cars, photos,
+  claims and flags are all removed, and the run ends by re-asserting
+  the pristine 266-car / 84-photo state).
 
-- Public account registration and the claim-your-car flow
-  (`claimed_by` + private email matching are in place, unused).
-- Owner self-service editing of their own cars; moderator permissions
-  enforcement (the `moderators` M2M exists but nothing checks it yet).
-- Adding a second registry through the admin to prove out multi-model
-  use in practice (the data model already supports it).
-- Photo uploads through the web UI (admin uploads work now).
+## Phase 2 — accounts, claims, and self-maintaining moderation
+
+Built Dec 6, 2026, on top of the prototype above. Design direction
+from Mark: **as self-maintaining as possible** — owners run their own
+records end to end, and moderators only ever see exceptions.
+
+### Accounts and email verification
+
+- Public signup (`/accounts/signup/`: username, email, password,
+  Django auth). Email is required — it is the claim key.
+- Every account gets an `AccountProfile` holding email-verification
+  state. Signup mails a verification link (Django's signed
+  uid/token machinery, with the verification state folded into the
+  token hash so links are single-use; the console email backend
+  stands in for real mail locally). Verification counts only while
+  the account's current email still equals the verified address.
+- Password reset uses Django's built-in views and templates, also on
+  the console backend for the prototype.
+
+### Claim policy
+
+- A signed-in user claims from the car's detail page. The claim is
+  **instant** only when the account's email matches the car's
+  private on-file email (case-insensitive) **and the account's email
+  is verified**. Verification is what makes the match sound: anyone
+  can type someone else's address into a signup form, but only its
+  owner can click the link mailed to it.
+- Everything else — no match, no email on file, unverified account —
+  creates a `ClaimRequest` (car, user, note, status, timestamps,
+  deciding moderator) for the moderation queue. The claimant is told
+  only that the claim was submitted: never the address on file, and
+  never whether one exists.
+- One owner can claim and manage **any number of cars**; nothing in
+  the flow assumes one car per account. If an instant claim lands
+  while the same user has a queued claim on that car, the queued one
+  is auto-closed as approved so the queue stays clean.
+
+### Moderation queue (exception-only)
+
+- `/moderation/` is a web page (not just the admin) for a registry's
+  moderators and superusers. It lists, for their registries only:
+  pending claim requests, pending cars, and open issue flags — with
+  approve/reject and close actions. `ClaimRequest` and `Flag` are
+  also registered in the Django admin.
+- **Report an issue:** every public car page offers signed-in users
+  a report action that files a `Flag` (car, reporter, note, status)
+  into the queue. Routine records need no review at all; humans look
+  only at what someone flagged, what didn't auto-match, and (below)
+  what didn't auto-approve.
+- When a claim, a pending car, or a flag enters a registry's queue,
+  the registry's moderators are emailed (one `send_mail` per event,
+  wired to work unchanged with a real SMTP backend at deploy time).
+  Instant claims and auto-approved cars generate no mail.
+
+### Owner self-service
+
+- **My cars** lists everything the user claimed or submitted, with
+  moderation state shown. Owners edit their cars through a web form
+  (status, variant, transmission, colors, mileage, city, history,
+  display preferences, and the rest of the record; the VIN is *not*
+  owner-editable — moderators fix that via a flag/admin). Edits go
+  live immediately; non-owners get a 403 on both the edit page and
+  the photo endpoint.
+- **Photo uploads** from the edit page: validated as real images
+  with Pillow and capped at 5 MB; uploads appear on the car's
+  public page.
+- **Mark as sold** sets the car's status to the new `sold` value
+  and releases the claim (and submission link), so the record stays
+  in the registry and the next owner can claim it in turn.
+- **Withdraw** deletes a submission that is still pending approval,
+  at the submitter's request. Approved cars are public record and
+  can't be withdrawn this way.
+
+### Adding cars, duplicate guard, auto-approve
+
+- Signed-in users can submit a car to any registry. A
+  **VIN duplicate guard** checks the submitted VIN against every car
+  already in that registry (case-insensitive) and blocks the
+  submission with a message pointing the user to claim the existing
+  record instead.
+- Submissions start **pending** — invisible in public lists, detail
+  pages (404) and summary totals — until a moderator approves them.
+- **Per-registry auto-approve:** `Registry.auto_approve_cars`
+  (default off) is editable in the Django admin and by the
+  registry's moderators from the queue page. When on, submissions
+  from *verified* accounts are approved and public immediately;
+  unverified accounts' submissions still queue. The toggle covers
+  new-car submissions only — claims always follow the claim policy
+  above.
+
+### Phase 2 limitations (known, deliberate)
+
+- Email is the console backend: verification links, password resets
+  and moderator notifications print to the server log locally. A
+  real deployment swaps in SMTP — no code changes needed.
+- Moderator notifications go to the registry's listed moderators
+  who have an email address; superusers are not emailed.
+- A sold car keeps the *seller's* legacy on-file email, so the next
+  owner's claim will normally go through the queue (a moderator can
+  update the on-file email in the admin after a sale).
+- Owners can't delete a photo they uploaded (admins can); no
+  email-change flow yet, so changing an address means a new
+  verification — handled by the verified-address comparison.
+- Verification links expire with Django's password-reset timeout
+  (3 days by default); My cars has a resend button.
+
+## Still deliberately left undone
+
 - Deployment and hosting (PythonAnywhere or similar), a real domain,
-  HTTPS, and production settings (DEBUG off, secret key management,
-  static file serving).
+  HTTPS, production settings (DEBUG off, secret key management,
+  static file serving) and a real email backend.
+- Adding a second registry through the admin to prove out multi-model
+  use in practice (the data model and per-registry moderation already
+  support it).
+- A contact-the-owner relay behind the `allow_contact` preference.
 - Migrating SQLite to PostgreSQL/MySQL if traffic ever justifies it.

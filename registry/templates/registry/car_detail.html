@@ -4,6 +4,28 @@
 <p><a href="{% url 'registry:car_list' registry.slug %}">&larr; Back to {{ registry.name }}</a></p>
 <h1>{{ car.year }} {{ registry.make }} {{ registry.model }}</h1>
 <p class="muted">{{ car.title_designation }}</p>
+{% if car.moderation_status != "approved" %}
+  <p><span class="tag">Not yet public — {{ car.get_moderation_status_display|lower }}</span></p>
+{% endif %}
+
+<div class="card">
+  {% if is_owner %}
+    <p>This car is on your account.
+      <a href="{% url 'registry:car_edit' registry.slug car.pk %}">Edit its record or add photos</a></p>
+  {% elif car.claimed_by %}
+    <p class="muted">This car has been claimed by its owner.</p>
+  {% elif user.is_authenticated %}
+    {% if has_pending_claim %}
+      <p class="muted">Your claim for this car is with the moderators.</p>
+    {% else %}
+      <p>Is this your car? <a href="{% url 'registry:claim_car' registry.slug car.pk %}">Claim it</a>
+      and you can keep its record up to date.</p>
+    {% endif %}
+  {% else %}
+    <p class="muted">Is this your car? <a href="{% url 'login' %}?next={{ request.path }}">Log in</a>
+    or <a href="{% url 'registry:signup' %}">sign up</a> to claim it.</p>
+  {% endif %}
+</div>
 
 {% if car.photos.all %}
 <div class="card photos">
@@ -46,5 +68,11 @@
   <h2>History</h2>
   <p class="history">{{ car.history }}</p>
 </div>
+{% endif %}
+
+{% if user.is_authenticated and car.moderation_status == "approved" %}
+<p class="muted">Something wrong with this record?
+<a href="{% url 'registry:flag_car' registry.slug car.pk %}">Report an issue</a>
+and a moderator will take a look.</p>
 {% endif %}
 {% endblock %}

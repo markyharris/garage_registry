@@ -26,6 +26,14 @@
   button { padding: 0.45rem 0.9rem; }
   .muted { color: #666; }
   .history { white-space: pre-wrap; }
+  .messages { list-style: none; padding: 0; }
+  .messages li { background: #e7f2e4; border: 1px solid #b9d3b2; border-radius: 6px; padding: 0.6rem 0.9rem; margin-bottom: 0.5rem; }
+  .messages li.error { background: #f9e7e4; border-color: #d3aca2; }
+  form .errorlist { color: #a02723; list-style: none; padding: 0; margin: 0.2rem 0; }
+  input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea { padding: 0.45rem; width: 420px; max-width: 90%; }
+  input[type="checkbox"] { width: auto; }
+  .helptext { color: #666; font-size: 0.9rem; display: block; }
+  .tag { background: #eef1f3; border-radius: 4px; padding: 0.1rem 0.45rem; font-size: 0.85rem; }
 </style>
 </head>
 <body>
@@ -34,15 +42,23 @@
   <nav>
     {% if user.is_authenticated %}
       Signed in as {{ user.username }} ·
+      <a href="{% url 'registry:my_cars' %}">My cars</a> ·
+      {% if user.is_superuser or user.moderated_registries.exists %}<a href="{% url 'registry:moderation' %}">Moderation</a> · {% endif %}
       <form method="post" action="{% url 'logout' %}" style="display:inline">
         {% csrf_token %}<button type="submit" style="padding:0.15rem 0.5rem">Log out</button>
       </form>
     {% else %}
+      <a href="{% url 'registry:signup' %}">Sign up</a> ·
       <a href="{% url 'login' %}">Log in</a>
     {% endif %}
   </nav>
 </header>
 <main>
+{% if messages %}
+  <ul class="messages">
+    {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
+  </ul>
+{% endif %}
 {% block content %}{% endblock %}
 </main>
 </body>

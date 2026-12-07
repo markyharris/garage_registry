@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Car, Photo, Registry
+from .models import Car, ClaimRequest, Flag, Photo, Registry
 
 
 class PhotoInline(admin.TabularInline):
@@ -10,7 +10,7 @@ class PhotoInline(admin.TabularInline):
 
 @admin.register(Registry)
 class RegistryAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "make", "model")
+    list_display = ("name", "slug", "make", "model", "auto_approve_cars")
     prepopulated_fields = {"slug": ("name",)}
     filter_horizontal = ("moderators",)
 
@@ -49,7 +49,8 @@ class CarAdmin(admin.ModelAdmin):
             "fields": ("show_owner_name", "show_city", "allow_contact"),
         }),
         ("Moderation", {
-            "fields": ("moderation_status", "created_at", "updated_at"),
+            "fields": ("moderation_status", "submitted_by",
+                       "created_at", "updated_at"),
         }),
         ("Dates", {"fields": ("date_entered", "date_changed")}),
         ("Admin only — never shown publicly", {
@@ -63,3 +64,22 @@ class CarAdmin(admin.ModelAdmin):
 class PhotoAdmin(admin.ModelAdmin):
     list_display = ("id", "car", "image", "caption", "sort_order")
     list_filter = ("car__registry",)
+
+
+@admin.register(ClaimRequest)
+class ClaimRequestAdmin(admin.ModelAdmin):
+    # The car's private owner email is deliberately not shown here:
+    # moderators decide from the claimant's note, not from the
+    # on-file address.
+    list_display = ("id", "car", "user", "status", "created_at", "decided_by")
+    list_filter = ("status", "car__registry")
+    search_fields = ("car__vin", "user__username", "note")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(Flag)
+class FlagAdmin(admin.ModelAdmin):
+    list_display = ("id", "car", "reporter", "status", "created_at", "closed_by")
+    list_filter = ("status", "car__registry")
+    search_fields = ("car__vin", "reporter__username", "note")
+    readonly_fields = ("created_at",)

@@ -1,0 +1,91 @@
+{% extends "registry/base.html" %}
+{% block title %}Moderation queue{% endblock %}
+{% block content %}
+<h1>Moderation queue</h1>
+<p class="muted">Only exceptions land here: claims that didn't match
+a verified email, new cars in registries without auto-approve, and
+issue reports. Everything else runs itself.</p>
+
+<h2>Registry settings</h2>
+{% for registry in registries %}
+  <div class="card">
+    <strong>{{ registry.name }}</strong> —
+    auto-approve new cars: <strong>{% if registry.auto_approve_cars %}on{% else %}off{% endif %}</strong>
+    <form method="post" action="" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="toggle_auto_approve">
+      <input type="hidden" name="registry_id" value="{{ registry.pk }}">
+      <button type="submit">{% if registry.auto_approve_cars %}Turn off{% else %}Turn on{% endif %}</button>
+    </form>
+    <p class="muted" style="margin-bottom:0">When on, a new car submitted by a verified account
+    is published immediately. When off, submissions wait here for approval.
+    Either way, unverified accounts' submissions always wait.</p>
+  </div>
+{% endfor %}
+
+<h2>Claims awaiting review</h2>
+{% for claim in claims %}
+  <div class="card">
+    <p style="margin-top:0"><strong>{{ claim.user.username }}</strong>
+    wants to claim the
+    <a href="{% url 'registry:car_detail' claim.car.registry.slug claim.car.pk %}">{{ claim.car.year }} {{ claim.car.registry.make }} {{ claim.car.registry.model }} — VIN {{ claim.car.vin|default:"not recorded" }}</a>
+    ({{ claim.car.registry.name }}), submitted {{ claim.created_at|date:"Y-m-d H:i" }}.</p>
+    {% if claim.note %}<p class="history">{{ claim.note }}</p>{% endif %}
+    <form method="post" action="" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="claim_approve">
+      <input type="hidden" name="claim_id" value="{{ claim.pk }}">
+      <button type="submit">Approve claim</button>
+    </form>
+    <form method="post" action="" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="claim_reject">
+      <input type="hidden" name="claim_id" value="{{ claim.pk }}">
+      <button type="submit">Reject</button>
+    </form>
+  </div>
+{% empty %}
+  <p class="muted">No claims waiting.</p>
+{% endfor %}
+
+<h2>New cars awaiting approval</h2>
+{% for car in pending_cars %}
+  <div class="card">
+    <p style="margin-top:0"><a href="{% url 'registry:car_detail' car.registry.slug car.pk %}">{{ car.year }} {{ car.registry.make }} {{ car.registry.model }} — VIN {{ car.vin|default:"not recorded" }}</a>
+    ({{ car.registry.name }}), submitted by {{ car.submitted_by.username }} on {{ car.created_at|date:"Y-m-d H:i" }}.</p>
+    <form method="post" action="" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="car_approve">
+      <input type="hidden" name="car_id" value="{{ car.pk }}">
+      <button type="submit">Approve car</button>
+    </form>
+    <form method="post" action="" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="car_reject">
+      <input type="hidden" name="car_id" value="{{ car.pk }}">
+      <button type="submit">Reject</button>
+    </form>
+  </div>
+{% empty %}
+  <p class="muted">No cars waiting.</p>
+{% endfor %}
+
+<h2>Issue reports</h2>
+{% for flag in flags %}
+  <div class="card">
+    <p style="margin-top:0"><strong>{{ flag.reporter.username }}</strong>
+    reported the
+    <a href="{% url 'registry:car_detail' flag.car.registry.slug flag.car.pk %}">{{ flag.car.year }} {{ flag.car.registry.make }} {{ flag.car.registry.model }} — VIN {{ flag.car.vin|default:"not recorded" }}</a>
+    ({{ flag.car.registry.name }}) on {{ flag.created_at|date:"Y-m-d H:i" }}.</p>
+    <p class="history">{{ flag.note }}</p>
+    <form method="post" action="" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="flag_close">
+      <input type="hidden" name="flag_id" value="{{ flag.pk }}">
+      <button type="submit">Close report</button>
+    </form>
+  </div>
+{% empty %}
+  <p class="muted">No open reports.</p>
+{% endfor %}
+{% endblock %}

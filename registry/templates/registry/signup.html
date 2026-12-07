@@ -1,0 +1,15 @@
+{% extends "registry/base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<h1>Create an account</h1>
+<p>An account lets you claim your car, keep its record up to date,
+add cars and photos, and report issues. Use the email address the
+registry is most likely to have on file for you — after you verify it,
+claiming a car registered to that address is instant.</p>
+<form method="post" action="{% url 'registry:signup' %}">
+  {% csrf_token %}
+  <table>{{ form.as_table }}</table>
+  <button type="submit">Create account</button>
+</form>
+<p class="muted">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+{% endblock %}

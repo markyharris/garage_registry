@@ -1,0 +1,71 @@
+{% extends "registry/base.html" %}
+{% block title %}My cars{% endblock %}
+{% block content %}
+<h1>My cars</h1>
+
+{% if not email_verified %}
+<div class="card">
+  <p><strong>Your email address isn't verified yet.</strong>
+  Verifying it makes claiming a car instant when the address matches
+  the one a registry has on file, and lets your submissions go live
+  right away in registries that allow that. Check your inbox for the
+  verification link.</p>
+  <form method="post" action="{% url 'registry:resend_verification' %}">
+    {% csrf_token %}<button type="submit">Resend verification email</button>
+  </form>
+</div>
+{% else %}
+<p class="muted">Your email address is verified.</p>
+{% endif %}
+
+{% if moderated %}
+<p>You moderate: {% for registry in moderated %}<a href="{% url 'registry:moderation' %}">{{ registry.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %} — open the <a href="{% url 'registry:moderation' %}">moderation queue</a>.</p>
+{% endif %}
+
+{% for car in cars %}
+  <div class="card">
+    <h2 style="margin-top:0">
+      <a href="{% url 'registry:car_detail' car.registry.slug car.pk %}">{{ car.year }} {{ car.registry.make }} {{ car.registry.model }}</a>
+      {% if car.moderation_status == "pending" %}<span class="tag">Pending moderator approval</span>{% endif %}
+      {% if car.moderation_status == "rejected" %}<span class="tag">Rejected by moderators</span>{% endif %}
+      {% if car.status == "sold" %}<span class="tag">Sold</span>{% endif %}
+    </h2>
+    <p class="muted">{{ car.registry.name }} · VIN {{ car.vin|default:"not recorded" }}
+      · {% if car.claimed_by_id == user.pk %}Claimed by you{% else %}Submitted by you{% endif %}</p>
+    <p>
+      <a href="{% url 'registry:car_edit' car.registry.slug car.pk %}">Edit record / add photos</a>
+      {% if car.moderation_status == "approved" %}
+        · <form method="post" action="{% url 'registry:car_mark_sold' car.registry.slug car.pk %}" style="display:inline">
+            {% csrf_token %}<button type="submit">Mark as sold</button>
+          </form>
+      {% endif %}
+      {% if car.moderation_status == "pending" %}
+        · <form method="post" action="{% url 'registry:car_withdraw' car.registry.slug car.pk %}" style="display:inline">
+            {% csrf_token %}<button type="submit">Withdraw submission</button>
+          </form>
+      {% endif %}
+    </p>
+  </div>
+{% empty %}
+  <p>You haven't claimed or submitted any cars yet. Browse a
+  <a href="{% url 'registry:home' %}">registry</a> and use
+  “Claim it” on your car's page, or add a car from the registry's
+  list page.</p>
+{% endfor %}
+
+{% if claims %}
+<h2>My claims</h2>
+<table>
+  <thead><tr><th>Car</th><th>Submitted</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for claim in claims %}
+    <tr>
+      <td><a href="{% url 'registry:car_detail' claim.car.registry.slug claim.car.pk %}">{{ claim.car.year }} {{ claim.car.registry.make }} {{ claim.car.registry.model }} — {{ claim.car.vin }}</a></td>
+      <td>{{ claim.created_at|date:"Y-m-d" }}</td>
+      <td>{{ claim.get_status_display }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "registry/base.html" %}
+{% block title %}Add a car — {{ registry.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:car_list' registry.slug %}">&larr; Back to {{ registry.name }}</a></p>
+<h1>Add a car to {{ registry.name }}</h1>
+<p>Fill in what you know — blanks are fine, and you can come back and
+add more later. Check the VIN carefully: if this car is already in
+the registry, you'll be pointed to its existing record so you can
+claim it instead of creating a duplicate.</p>
+{% if registry.auto_approve_cars %}
+<p class="muted">This registry publishes new cars from verified accounts right away.</p>
+{% else %}
+<p class="muted">New cars in this registry appear publicly once a moderator has approved them.</p>
+{% endif %}
+<form method="post" action="">
+  {% csrf_token %}
+  <table>{{ form.as_table }}</table>
+  <button type="submit">Submit car</button>
+</form>
+{% endblock %}

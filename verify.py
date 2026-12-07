@@ -211,6 +211,10 @@ temp = Car.objects.create(
     body_number="BODY-ZZ-1",
     show_owner_name=False,
     show_city=False,
+    # Approved explicitly, like the legacy importer sets for live cars —
+    # unapproved cars are not public (phase 2), and this check is about
+    # display preferences on a public page.
+    moderation_status="approved",
 )
 try:
     r = client.get(f"/r/fiat-x1-9/cars/{temp.pk}/")
@@ -249,6 +253,515 @@ r = client.get("/accounts/login/")
 check("login page 200", r.status_code == 200)
 r = client.get("/admin/")
 check("admin redirects to login", r.status_code == 302)
+
+# ------------------------------------------------------------- Phase 2
+# Accounts, email verification, claims, moderation, owner editing,
+# submissions, uploads, lifecycle, flags — and a privacy scan over
+# every new page. Everything created here is removed again at the
+# end, restoring the pristine 266-car / 84-photo database.
+import io  # noqa: E402
+
+from django.conf import settings as _dj_settings  # noqa: E402
+from django.contrib.auth import get_user_model  # noqa: E402
+from django.core import mail  # noqa: E402
+from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
+from django.utils.encoding import force_bytes  # noqa: E402
+from django.utils.http import urlsafe_base64_encode  # noqa: E402
+from PIL import Image as PILImage  # noqa: E402
+
+from registry.models import (  # noqa: E402
+    AccountProfile,
+    ClaimRequest,
+    Flag,
+)
+from registry.tokens import email_verification_token  # noqa: E402
+
+# Capture mail in-process so moderator notifications can be checked.
+_dj_settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+User = get_user_model()
+ZZ_PASSWORD = "Phase2-Test!pass9"
+scan_bodies = {}  # label -> HTML, privacy-scanned at the end of phase 2
+created_cars = []
+uploaded_photos = []
+
+
+def zz_signup(username, email):
+    c = Client()
+    resp = c.post("/accounts/signup/", {
+        "username": username, "email": email,
+        "password1": ZZ_PASSWORD, "password2": ZZ_PASSWORD,
+    })
+    return c, resp
+
+
+def zz_verify_link(user):
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = email_verification_token.make_token(user)
+    return f"/accounts/verify-email/{uid}/{token}/"
+
+
+def zz_png():
+    buf = io.BytesIO()
+    PILImage.new("RGB", (12, 12), (200, 30, 30)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def zz_car_form_data(car, **overrides):
+    data = {}
+    for field in (
+        "year", "country", "state", "city", "title_designation",
+        "owner_name", "registered", "titled", "history", "url",
+        "status", "variant", "transmission", "engine_size",
+        "engine_number", "body_number", "fuel_delivery", "build_date",
+        "mileage", "orig_color_int", "orig_color_ext",
+        "curr_color_int", "curr_color_ext",
+    ):
+        value = getattr(car, field)
+        data[field] = "" if value is None else str(value)
+    for field in ("show_owner_name", "show_city", "allow_contact"):
+        if getattr(car, field):
+            data[field] = "on"
+    data.update(overrides)
+    return data
+
+
+# Four legacy cars with on-file emails to exercise the claim paths.
+zz_cars = list(
+    Car.objects.exclude(owner_email_private="").exclude(vin="")
+    .order_by("pk")[:4]
+)
+car_a, car_b, car_c, car_d = zz_cars
+car_a_orig = {
+    "city": car_a.city, "status": car_a.status,
+    "mileage": car_a.mileage, "show_city": car_a.show_city,
+    "variant": car_a.variant,
+}
+car_b_orig = {
+    "owner_email_private": car_b.owner_email_private,
+    "status": car_b.status,
+}
+
+# Moderator account (created directly; moderation needs no signup).
+mod_user = User.objects.create_user(
+    username="zzmod", email="zzmod@example.test", password=ZZ_PASSWORD
+)
+reg.moderators.add(mod_user)
+mod_client = Client()
+mod_client.login(username="zzmod", password=ZZ_PASSWORD)
+
+try:
+    # --- Signup -----------------------------------------------------
+    r = client.get("/accounts/signup/")
+    check("signup page 200", r.status_code == 200)
+    owner_client, r = zz_signup("zzowner", car_a.owner_email_private.upper())
+    check("signup redirects (account created, signed in)",
+          r.status_code == 302, f"(got {r.status_code})")
+    owner_user = User.objects.get(username="zzowner")
+    check("signup stored the email", owner_user.email.lower()
+          == car_a.owner_email_private.lower())
+    check("new account starts unverified",
+          not AccountProfile.objects.get(user=owner_user).email_verified)
+    r = owner_client.get("/my-cars/")
+    check("my cars page 200 for new user", r.status_code == 200)
+    scan_bodies["my cars (fresh account)"] = r.content.decode()
+
+    # --- Unverified + matching email = queued, NOT instant ----------
+    r = owner_client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/claim/")
+    check("claim page 200", r.status_code == 200)
+    scan_bodies["claim page (car A, owner)"] = r.content.decode()
+    owner_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/claim/",
+        {"note": "My car, honestly."},
+    )
+    car_a.refresh_from_db()
+    check("unverified matching claim is NOT instant",
+          car_a.claimed_by_id is None)
+    queued = ClaimRequest.objects.filter(
+        car=car_a, user=owner_user, status="pending"
+    )
+    check("unverified matching claim queued for moderators",
+          queued.count() == 1)
+
+    # --- Email verification ------------------------------------------
+    r = Client().get(f"/accounts/verify-email/{urlsafe_base64_encode(force_bytes(owner_user.pk))}/bogus-token/")
+    check("bogus verification link rejected",
+          not AccountProfile.objects.get(user=owner_user).email_verified)
+    r = Client().get(zz_verify_link(owner_user))
+    check("verification link redirects", r.status_code == 302)
+    check("account verified after link",
+          AccountProfile.objects.get(user=owner_user).email_verified)
+
+    # --- Instant claim once verified (case-insensitive match) --------
+    owner_client.post(f"/r/fiat-x1-9/cars/{car_a.pk}/claim/", {"note": ""})
+    car_a.refresh_from_db()
+    check("verified matching claim is instant",
+          car_a.claimed_by_id == owner_user.pk)
+    check("earlier queued claim auto-closed by instant claim",
+          ClaimRequest.objects.filter(
+              car=car_a, user=owner_user, status="pending"
+          ).count() == 0)
+
+    # --- One owner, several cars --------------------------------------
+    car_b.owner_email_private = owner_user.email
+    car_b.save(update_fields=["owner_email_private"])
+    owner_client.post(f"/r/fiat-x1-9/cars/{car_b.pk}/claim/", {"note": ""})
+    car_b.refresh_from_db()
+    check("same owner can claim a second car",
+          car_b.claimed_by_id == owner_user.pk)
+    r = owner_client.get("/my-cars/")
+    body = r.content.decode()
+    check("my cars lists both owned cars",
+          car_a.vin in body and car_b.vin in body)
+    scan_bodies["my cars (two cars)"] = body
+
+    # --- Owner editing, both cars --------------------------------------
+    r = owner_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/edit/",
+        zz_car_form_data(car_a, city="Zz Owner City", show_city="on",
+                         status="driving", mileage="424242"),
+    )
+    check("owner edit redirects", r.status_code == 302)
+    car_a.refresh_from_db()
+    check("owner edit persisted (city/status/mileage)",
+          car_a.city == "Zz Owner City" and car_a.status == "driving"
+          and car_a.mileage == 424242)
+    body = client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/").content.decode()
+    check("edited city shows publicly (show_city on)",
+          "Zz Owner City" in body)
+    check("edited mileage shows publicly", "424242" in body)
+    owner_client.post(
+        f"/r/fiat-x1-9/cars/{car_b.pk}/edit/",
+        zz_car_form_data(car_b, variant="Zz B Variant"),
+    )
+    car_b.refresh_from_db()
+    check("owner can edit the second car too",
+          car_b.variant == "Zz B Variant")
+
+    # --- Non-owner edit/upload refusal ---------------------------------
+    stranger_client, _ = zz_signup("zzstranger", "zzstranger@example.test")
+    stranger = User.objects.get(username="zzstranger")
+    Client().get(zz_verify_link(stranger))
+    r = stranger_client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/edit/")
+    check("non-owner GET edit refused (403)", r.status_code == 403)
+    r = stranger_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/edit/",
+        zz_car_form_data(car_a, city="Zz Hijack City"),
+    )
+    check("non-owner POST edit refused (403)", r.status_code == 403)
+    car_a.refresh_from_db()
+    check("refused edit changed nothing", car_a.city == "Zz Owner City")
+    r = client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/edit/")
+    check("anonymous edit redirects to login", r.status_code == 302)
+
+    # --- Photo uploads ---------------------------------------------------
+    photos_before = Photo.objects.count()
+    r = owner_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/photos/add/",
+        {"image": SimpleUploadedFile("zz.png", zz_png(),
+                                     content_type="image/png"),
+         "caption": "Zz uploaded photo"},
+    )
+    check("owner photo upload redirects", r.status_code == 302)
+    check("photo stored", Photo.objects.count() == photos_before + 1)
+    new_photo = car_a.photos.order_by("-id").first()
+    uploaded_photos.append(new_photo)
+    body = client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/").content.decode()
+    check("uploaded photo shows on detail page",
+          "Zz uploaded photo" in body)
+    r = client.get(new_photo.image.url)
+    check("uploaded photo serves 200", r.status_code == 200)
+    r = owner_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/photos/add/",
+        {"image": SimpleUploadedFile("zz.jpg", b"definitely not an image",
+                                     content_type="image/jpeg"),
+         "caption": "bad"},
+    )
+    check("non-image upload rejected",
+          Photo.objects.count() == photos_before + 1)
+    big = io.BytesIO()
+    PILImage.new("RGB", (1600, 1200), (10, 20, 30)).save(big, "BMP")
+    check("oversize fixture really is over 5 MB", len(big.getvalue()) > 5 * 1024 * 1024)
+    owner_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/photos/add/",
+        {"image": SimpleUploadedFile("zz.bmp", big.getvalue(),
+                                     content_type="image/bmp"),
+         "caption": "big"},
+    )
+    check("oversize upload rejected",
+          Photo.objects.count() == photos_before + 1)
+    r = stranger_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/photos/add/",
+        {"image": SimpleUploadedFile("zz.png", zz_png(),
+                                     content_type="image/png"),
+         "caption": "not mine"},
+    )
+    check("non-owner upload refused (403)", r.status_code == 403)
+    check("refused upload stored nothing",
+          Photo.objects.count() == photos_before + 1)
+
+    # --- Sold: record stays, claim released ------------------------------
+    owner_client.post(f"/r/fiat-x1-9/cars/{car_b.pk}/sold/", {})
+    car_b.refresh_from_db()
+    check("mark-sold sets status to sold", car_b.status == "sold")
+    check("mark-sold releases the claim", car_b.claimed_by_id is None)
+    body = owner_client.get("/my-cars/").content.decode()
+    check("sold car leaves my cars", car_b.vin not in body)
+    body = client.get(f"/r/fiat-x1-9/cars/{car_b.pk}/").content.decode()
+    check("sold car still public, showing Sold", "Sold" in body)
+
+    # --- Queued claim: moderator approve / reject -------------------------
+    outbox_before = len(mail.outbox)
+    stranger_client.post(
+        f"/r/fiat-x1-9/cars/{car_c.pk}/claim/",
+        {"note": "Zz claim note C"},
+    )
+    car_c.refresh_from_db()
+    check("mismatched claim is not instant", car_c.claimed_by_id is None)
+    claim_c = ClaimRequest.objects.get(
+        car=car_c, user=stranger, status="pending"
+    )
+    check("moderators notified by email of the queued claim",
+          any("zzmod@example.test" in msg.to
+              for msg in mail.outbox[outbox_before:]))
+    r = mod_client.get("/moderation/")
+    check("moderation queue 200 for moderator", r.status_code == 200)
+    scan_bodies["moderation queue (claim pending)"] = r.content.decode()
+    check("queue shows the pending claim", "Zz claim note C" in r.content.decode())
+    r = owner_client.get("/moderation/")
+    check("queue refused for non-moderator (403)", r.status_code == 403)
+    mod_client.post("/moderation/", {
+        "action": "claim_approve", "claim_id": str(claim_c.pk),
+    })
+    claim_c.refresh_from_db()
+    car_c.refresh_from_db()
+    check("moderator approve marks claim approved",
+          claim_c.status == "approved" and claim_c.decided_by_id == mod_user.pk
+          and claim_c.decided_at is not None)
+    check("moderator approve assigns the car",
+          car_c.claimed_by_id == stranger.pk)
+
+    stranger_client.post(
+        f"/r/fiat-x1-9/cars/{car_d.pk}/claim/",
+        {"note": "Zz claim note D"},
+    )
+    claim_d = ClaimRequest.objects.get(
+        car=car_d, user=stranger, status="pending"
+    )
+    mod_client.post("/moderation/", {
+        "action": "claim_reject", "claim_id": str(claim_d.pk),
+    })
+    claim_d.refresh_from_db()
+    car_d.refresh_from_db()
+    check("moderator reject marks claim rejected",
+          claim_d.status == "rejected")
+    check("rejected claim leaves the car unclaimed",
+          car_d.claimed_by_id is None)
+    r = stranger_client.get(f"/r/fiat-x1-9/cars/{car_d.pk}/claim/")
+    scan_bodies["claim page (car D, stranger)"] = r.content.decode()
+    r = stranger_client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/report/")
+    scan_bodies["report page (car A)"] = r.content.decode()
+
+    # --- Add a car: pending until approved (auto-approve off) ------------
+    check("auto-approve defaults off", not reg.auto_approve_cars)
+    r = stranger_client.post("/r/fiat-x1-9/add/", {
+        "vin": "ZZSUBMIT001", "year": "1981",
+        "owner_name": "Zz Submitter",
+        "status": "unknown", "transmission": "unknown",
+    })
+    check("submission redirects", r.status_code == 302)
+    submitted = Car.objects.get(vin="ZZSUBMIT001")
+    created_cars.append(submitted)
+    check("submission is pending and attributed",
+          submitted.moderation_status == "pending"
+          and submitted.submitted_by_id == stranger.pk)
+    body = client.get("/r/fiat-x1-9/?q=ZZSUBMIT001").content.decode()
+    # The search box echoes the query string itself, so the privacy
+    # property is that the search surfaces no car — like phase 1's
+    # hidden-name search check.
+    check("pending car hidden from public list",
+          "No cars match" in body
+          and f"/cars/{submitted.pk}/" not in body)
+    r = client.get(f"/r/fiat-x1-9/cars/{submitted.pk}/")
+    check("pending car detail 404s publicly", r.status_code == 404)
+    body = client.get("/r/fiat-x1-9/summary/").content.decode()
+    check("pending car excluded from summary totals",
+          "<td>266</td>" in body)
+    body = stranger_client.get("/my-cars/").content.decode()
+    check("submitter sees own pending car in my cars",
+          "ZZSUBMIT001" in body and "Pending" in body)
+    scan_bodies["my cars (submitter, pending car)"] = body
+    r = mod_client.get("/moderation/")
+    check("queue shows the pending car",
+          "ZZSUBMIT001" in r.content.decode())
+    scan_bodies["moderation queue (car pending)"] = r.content.decode()
+    mod_client.post("/moderation/", {
+        "action": "car_approve", "car_id": str(submitted.pk),
+    })
+    submitted.refresh_from_db()
+    check("moderator approves the submitted car",
+          submitted.moderation_status == "approved")
+    r = client.get(f"/r/fiat-x1-9/cars/{submitted.pk}/")
+    check("approved car becomes public", r.status_code == 200)
+
+    # --- VIN duplicate guard ------------------------------------------------
+    count_before = Car.objects.count()
+    r = stranger_client.post("/r/fiat-x1-9/add/", {
+        "vin": car_a.vin.lower(), "year": "1979",
+        "owner_name": "Zz Duplicate",
+        "status": "unknown", "transmission": "unknown",
+    })
+    check("duplicate VIN submission re-renders the form",
+          r.status_code == 200)
+    check("duplicate VIN message points at claiming instead",
+          "already in this registry" in r.content.decode())
+    check("duplicate VIN created no car",
+          Car.objects.count() == count_before)
+
+    # --- Withdraw a pending submission ---------------------------------------
+    stranger_client.post("/r/fiat-x1-9/add/", {
+        "vin": "ZZWITHDRAW1", "year": "1982", "owner_name": "Zz W", "status": "unknown", "transmission": "unknown",
+    })
+    withdrawn = Car.objects.get(vin="ZZWITHDRAW1")
+    created_cars.append(withdrawn)
+    stranger_client.post(
+        f"/r/fiat-x1-9/cars/{withdrawn.pk}/withdraw/", {}
+    )
+    check("submitter can withdraw a pending car",
+          not Car.objects.filter(vin="ZZWITHDRAW1").exists())
+
+    # --- Auto-approve toggle ---------------------------------------------------
+    mod_client.post("/moderation/", {
+        "action": "toggle_auto_approve", "registry_id": str(reg.pk),
+    })
+    reg.refresh_from_db()
+    check("moderator can turn auto-approve on", reg.auto_approve_cars)
+    stranger_client.post("/r/fiat-x1-9/add/", {
+        "vin": "ZZAUTO001", "year": "1983", "owner_name": "Zz Auto", "status": "unknown", "transmission": "unknown",
+    })
+    auto_car = Car.objects.get(vin="ZZAUTO001")
+    created_cars.append(auto_car)
+    check("verified submission auto-approved when toggle on",
+          auto_car.moderation_status == "approved")
+    r = client.get(f"/r/fiat-x1-9/cars/{auto_car.pk}/")
+    check("auto-approved car is immediately public",
+          r.status_code == 200)
+    newbie_client, _ = zz_signup("zznewbie", "zznewbie@example.test")
+    newbie_client.post("/r/fiat-x1-9/add/", {
+        "vin": "ZZAUTO002", "year": "1984", "owner_name": "Zz New", "status": "unknown", "transmission": "unknown",
+    })
+    gated_car = Car.objects.get(vin="ZZAUTO002")
+    created_cars.append(gated_car)
+    check("unverified submission stays pending even with toggle on",
+          gated_car.moderation_status == "pending")
+    mod_client.post("/moderation/", {
+        "action": "toggle_auto_approve", "registry_id": str(reg.pk),
+    })
+    reg.refresh_from_db()
+    check("moderator can turn auto-approve back off",
+          not reg.auto_approve_cars)
+
+    # --- Report an issue ---------------------------------------------------------
+    r = client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/report/")
+    check("anonymous report redirects to login", r.status_code == 302)
+    stranger_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/report/",
+        {"note": "Zz flag note: mileage looks wrong"},
+    )
+    flag = Flag.objects.get(car=car_a, status="open")
+    check("flag filed and open", flag.reporter_id == stranger.pk)
+    r = mod_client.get("/moderation/")
+    check("flag appears in the moderation queue",
+          "Zz flag note" in r.content.decode())
+    scan_bodies["moderation queue (flag open)"] = r.content.decode()
+    mod_client.post("/moderation/", {
+        "action": "flag_close", "flag_id": str(flag.pk),
+    })
+    flag.refresh_from_db()
+    check("moderator can close a flag",
+          flag.status == "closed" and flag.closed_by_id == mod_user.pk)
+
+    # --- Password reset flow is wired ----------------------------------------------
+    r = client.get("/accounts/password_reset/")
+    check("password reset page 200", r.status_code == 200)
+    scan_bodies["password reset page"] = r.content.decode()
+    scan_bodies["signup page"] = client.get("/accounts/signup/").content.decode()
+    r = owner_client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/edit/")
+    scan_bodies["edit page (car A, owner)"] = r.content.decode()
+    r = stranger_client.get("/r/fiat-x1-9/add/")
+    scan_bodies["add-a-car page"] = r.content.decode()
+
+    # --- Opted-out owner name must not leak on phase 2 pages -------------------------
+    ghost = Car.objects.create(
+        registry=reg, vin="ZZGHOSTVIN999", year="1980",
+        owner_name="Zz Ghost Owner", moderation_status="approved",
+        show_owner_name=False,
+    )
+    created_cars.append(ghost)
+    ghost_leaks = []
+    for label, body in {
+        "list": client.get("/r/fiat-x1-9/?q=ZZGHOSTVIN999").content.decode(),
+        "detail": client.get(f"/r/fiat-x1-9/cars/{ghost.pk}/").content.decode(),
+        "my cars (stranger)": stranger_client.get("/my-cars/").content.decode(),
+    }.items():
+        if "Zz Ghost Owner" in body:
+            ghost_leaks.append(label)
+    check("opted-out owner name leaks nowhere (phase 2 pages)",
+          not ghost_leaks, f"(leaks: {ghost_leaks})")
+
+    # --- Full privacy scan: every page, old and new ----------------------------------
+    all_bodies = dict(scan_bodies)
+    all_bodies["home"] = client.get("/").content.decode()
+    all_bodies["list page 1"] = client.get("/r/fiat-x1-9/").content.decode()
+    all_bodies["summary"] = client.get("/r/fiat-x1-9/summary/").content.decode()
+    all_bodies["detail car A (anon)"] = client.get(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/").content.decode()
+    email_leaks = []
+    for label, body in all_bodies.items():
+        for e in emails:
+            if e in body:
+                email_leaks.append((label, e))
+    check("no private owner email on ANY page (old or new)",
+          not email_leaks, f"(leaks: {email_leaks[:3]})")
+finally:
+    # Restore the pristine database: delete everything phase 2 made.
+    for photo in uploaded_photos:
+        photo.image.delete(save=False)
+        photo.delete()
+    for car in created_cars:
+        for photo in list(car.photos.all()):
+            photo.image.delete(save=False)
+        car.delete()
+    Car.objects.filter(pk=car_a.pk).update(
+        city=car_a_orig["city"], status=car_a_orig["status"],
+        mileage=car_a_orig["mileage"], show_city=car_a_orig["show_city"],
+        variant=car_a_orig["variant"],
+    )
+    Car.objects.filter(pk=car_b.pk).update(
+        owner_email_private=car_b_orig["owner_email_private"],
+        status=car_b_orig["status"],
+    )
+    Registry.objects.filter(pk=reg.pk).update(auto_approve_cars=False)
+    # Deleting the test users cascades their claim requests and flags
+    # and nulls claimed_by / submitted_by on any car they touched.
+    User.objects.filter(username__startswith="zz").delete()
+
+check("phase 2 cleanup: car count back to 266",
+      Car.objects.count() == 266, f"(got {Car.objects.count()})")
+check("phase 2 cleanup: photo count back to 84",
+      Photo.objects.count() == 84, f"(got {Photo.objects.count()})")
+check("phase 2 cleanup: test users removed",
+      User.objects.filter(username__startswith="zz").count() == 0)
+check("phase 2 cleanup: no claim requests left",
+      ClaimRequest.objects.count() == 0)
+check("phase 2 cleanup: no flags left", Flag.objects.count() == 0)
+check("phase 2 cleanup: no car left claimed",
+      Car.objects.filter(claimed_by__isnull=False).count() == 0)
+check("phase 2 cleanup: auto-approve off again",
+      not Registry.objects.get(slug="fiat-x1-9").auto_approve_cars)
+check("phase 2 cleanup: car B email restored",
+      Car.objects.get(pk=car_b.pk).owner_email_private
+      == car_b_orig["owner_email_private"])
 
 print()
 if failures:

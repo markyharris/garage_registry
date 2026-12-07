@@ -6,7 +6,39 @@ app_name = "registry"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("accounts/signup/", views.signup, name="signup"),
+    path(
+        "accounts/verify-email/<uidb64>/<token>/",
+        views.verify_email,
+        name="verify_email",
+    ),
+    path(
+        "accounts/resend-verification/",
+        views.resend_verification,
+        name="resend_verification",
+    ),
+    path("my-cars/", views.my_cars, name="my_cars"),
+    path("moderation/", views.moderation, name="moderation"),
     path("r/<slug:slug>/", views.car_list, name="car_list"),
     path("r/<slug:slug>/summary/", views.registry_summary, name="registry_summary"),
+    path("r/<slug:slug>/add/", views.car_add, name="car_add"),
     path("r/<slug:slug>/cars/<int:pk>/", views.car_detail, name="car_detail"),
+    path("r/<slug:slug>/cars/<int:pk>/claim/", views.claim_car, name="claim_car"),
+    path("r/<slug:slug>/cars/<int:pk>/edit/", views.car_edit, name="car_edit"),
+    path(
+        "r/<slug:slug>/cars/<int:pk>/photos/add/",
+        views.photo_upload,
+        name="photo_upload",
+    ),
+    path(
+        "r/<slug:slug>/cars/<int:pk>/sold/",
+        views.car_mark_sold,
+        name="car_mark_sold",
+    ),
+    path(
+        "r/<slug:slug>/cars/<int:pk>/withdraw/",
+        views.car_withdraw,
+        name="car_withdraw",
+    ),
+    path("r/<slug:slug>/cars/<int:pk>/report/", views.flag_car, name="flag_car"),
 ]

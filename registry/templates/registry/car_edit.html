@@ -1,0 +1,38 @@
+{% extends "registry/base.html" %}
+{% block title %}Edit — {{ car.year }} {{ registry.make }} {{ registry.model }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:my_cars' %}">&larr; My cars</a></p>
+<h1>Edit: {{ car.year }} {{ registry.make }} {{ registry.model }}</h1>
+<p class="muted">{{ registry.name }} · VIN {{ car.vin|default:"not recorded" }}
+{% if car.moderation_status != "approved" %} · <span class="tag">{{ car.get_moderation_status_display }}</span>{% endif %}</p>
+
+<div class="card">
+  <h2 style="margin-top:0">Photos</h2>
+  {% for photo in car.photos.all %}
+    <figure style="display:inline-block;margin:0 0.6rem 0.6rem 0">
+      <img src="{{ photo.image.url }}" alt="Photo of {{ car.vin }}" style="max-width:180px;border:1px solid #ccc;border-radius:4px">
+      {% if photo.caption %}<figcaption class="muted">{{ photo.caption }}</figcaption>{% endif %}
+    </figure>
+  {% empty %}
+    <p class="muted">No photos yet.</p>
+  {% endfor %}
+  <form method="post" action="{% url 'registry:photo_upload' registry.slug car.pk %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <table>{{ photo_form.as_table }}</table>
+    <button type="submit">Upload photo</button>
+    <span class="muted">JPEG, PNG or GIF, up to 5 MB.</span>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Record</h2>
+  <form method="post" action="">
+    {% csrf_token %}
+    <table>{{ form.as_table }}</table>
+    <button type="submit">Save changes</button>
+  </form>
+  <p class="muted">Changes go live right away. The VIN can't be
+  changed here — if it's wrong, report it from the car's page and a
+  moderator will fix it.</p>
+</div>
+{% endblock %}

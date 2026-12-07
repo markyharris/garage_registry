@@ -129,3 +129,8 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
+
+# Prototype only: password-reset mail is printed to the server console
+# instead of being sent. A real deployment needs a real email backend.
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = 'Garage Registry <noreply@localhost>'
