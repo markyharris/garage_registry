@@ -8,7 +8,7 @@ django.setup()
 
 from django.test import Client  # noqa: E402
 
-from registry.models import Car, Photo, Registry  # noqa: E402
+from registry.models import Car, Photo, Registry, ResearchLink  # noqa: E402
 
 failures = []
 
@@ -964,6 +964,7 @@ for label, url in (
     ("list", "/r/fiat-x1-9/"),
     ("detail", f"/r/fiat-x1-9/cars/{car106.pk}/"),
     ("summary", "/r/fiat-x1-9/summary/"),
+    ("research", "/r/fiat-x1-9/research/"),
 ):
     r = client.get(url)
     html = r.content.decode()
@@ -1082,6 +1083,7 @@ for label, url in (
     ("list", "/r/fiat-x1-9/"),
     ("detail", f"/r/fiat-x1-9/cars/{car106.pk}/"),
     ("summary", "/r/fiat-x1-9/summary/"),
+    ("research", "/r/fiat-x1-9/research/"),
 ):
     html = client.get(url).content.decode()
     check(f"raw syntax: {label} page renders no template leftovers",
@@ -1143,6 +1145,84 @@ finally:
 check("back link gate test data cleaned up",
       Registry.objects.count() == 1
       and User.objects.filter(username__startswith="zzgate").count() == 0)
+
+# ------------------------------------------------------- Research page
+# Each registry has a Research page (header menu, between Summary and
+# Add a car) listing its ResearchLink rows — external links maintained
+# in the admin. The Fiat registry's first three were seeded by data
+# migration 0007. Links open in a new tab.
+research_href = "/r/fiat-x1-9/research/"
+SEED_LINKS = (
+    ("Shipping Calculator — The Daily Vroom",
+     "https://thedailyvroom.com/shipping-calculator"),
+    ("Market Check — Go Ask Sam",
+     "https://goasksam.com/market-check"),
+    ("Fiat X1/9 on Bring a Trailer",
+     "https://bringatrailer.com/fiat/x19/"),
+)
+fiat_links = list(fiat_reg.research_links.all())
+check("research: fiat registry has the 3 seeded links",
+      len(fiat_links) == 3, f"(got {len(fiat_links)})")
+check("research: seeded links are in sort order with the exact URLs",
+      [link.url for link in fiat_links] == [url for _, url in SEED_LINKS],
+      f"(got {[link.url for link in fiat_links]})")
+
+for label, url in (
+    ("list", "/r/fiat-x1-9/"),
+    ("detail", f"/r/fiat-x1-9/cars/{car106.pk}/"),
+    ("summary", "/r/fiat-x1-9/summary/"),
+):
+    header = header_of(client.get(url).content.decode())
+    check(f"research: {label} page header has the Research menu link",
+          f'<a href="{research_href}">Research</a>' in header)
+
+header = header_of(client.get("/r/fiat-x1-9/").content.decode())
+check("research: menu order is Summary, Research, Add a car",
+      header.index(">Summary</a>") < header.index(">Research</a>")
+      < header.index(">Add a car</a>"))
+
+r = client.get(research_href)
+html = r.content.decode()
+check("research: fiat research page 200", r.status_code == 200)
+for title, url in SEED_LINKS:
+    check(f"research: page lists '{title}' with new-tab attributes",
+          f'<a href="{url}" target="_blank" rel="noopener noreferrer">'
+          f"{title}</a>" in html)
+positions = [html.index(url) for _, url in SEED_LINKS]
+check("research: page lists the links in sort order",
+      positions == sorted(positions))
+
+# ResearchLink is maintainable in the Django admin.
+client.logout()
+check("admin login for the research-admin check",
+      client.login(username="admin", password="admin-prototype"))
+r = client.get("/admin/registry/researchlink/")
+check("research: admin has a ResearchLink section",
+      r.status_code == 200, f"(got {r.status_code})")
+client.logout()
+
+# A registry with no links: the page is a friendly placeholder, and
+# its header menu still carries its own Research link.
+empty_reg = Registry.objects.create(
+    name="Research Empty Test Registry", slug="zz-research-empty",
+    make="Testmake", model="Testmodel")
+try:
+    r = client.get("/r/zz-research-empty/research/")
+    html = r.content.decode()
+    check("research: link-less registry research page 200",
+          r.status_code == 200)
+    check("research: link-less registry shows the empty note",
+          "No research links yet" in html)
+    check("research: link-less registry header has its Research link",
+          '<a href="/r/zz-research-empty/research/">Research</a>'
+          in header_of(html))
+finally:
+    empty_reg.delete()
+check("research test data cleaned up (pristine state restored)",
+      Registry.objects.count() == 1
+      and ResearchLink.objects.count() == 3
+      and Car.objects.count() == 266
+      and Photo.objects.count() == 84)
 
 print()
 if failures:

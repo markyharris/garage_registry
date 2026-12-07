@@ -85,6 +85,38 @@ class Registry(models.Model):
         return self.moderators.filter(pk=user.pk).exists()
 
 
+class ResearchLink(models.Model):
+    """An external research link for one registry (market checks,
+    shipping calculators, auction results, and the like).
+
+    Links live in the database, not in code, so a registry's Research
+    page is maintained from the Django admin: add, edit, reorder or
+    remove links per registry without touching the site code. The
+    registry's header menu links to its Research page, which lists
+    these in sort order.
+    """
+
+    registry = models.ForeignKey(
+        Registry, on_delete=models.CASCADE, related_name="research_links"
+    )
+    title = models.CharField(max_length=200)
+    url = models.URLField(max_length=500)
+    description = models.TextField(
+        blank=True,
+        help_text="Optional short note shown under the link.",
+    )
+    sort_order = models.PositiveIntegerField(
+        default=0,
+        help_text="Links list lowest first; ties fall back to title.",
+    )
+
+    class Meta:
+        ordering = ["sort_order", "title"]
+
+    def __str__(self):
+        return f"{self.title} ({self.registry})"
+
+
 class Car(models.Model):
     """One vehicle in a registry.
 

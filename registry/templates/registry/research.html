@@ -1,0 +1,21 @@
+{% extends "registry/base.html" %}
+{% block title %}{{ registry.name }} — Research{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:car_list' registry.slug %}">&larr; Back to the car list</a></p>
+<h1>{% include "registry/_registry_logo.html" %}{{ registry.name }} — Research</h1>
+<p class="muted">Outside resources for researching these cars — market values,
+shipping costs, auction results and the like. Links open in a new tab.</p>
+
+{% if links %}
+<div class="card">
+  {% for link in links %}
+  <p>
+    <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.title }}</a>
+    {% if link.description %}<br><span class="muted">{{ link.description }}</span>{% endif %}
+  </p>
+  {% endfor %}
+</div>
+{% else %}
+<p class="muted">No research links yet for this registry.</p>
+{% endif %}
+{% endblock %}

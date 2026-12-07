@@ -21,6 +21,7 @@ urlpatterns = [
     path("moderation/", views.moderation, name="moderation"),
     path("r/<slug:slug>/", views.car_list, name="car_list"),
     path("r/<slug:slug>/summary/", views.registry_summary, name="registry_summary"),
+    path("r/<slug:slug>/research/", views.registry_research, name="registry_research"),
     path("r/<slug:slug>/add/", views.car_add, name="car_add"),
     path("r/<slug:slug>/cars/<int:pk>/", views.car_detail, name="car_detail"),
     path("r/<slug:slug>/cars/<int:pk>/claim/", views.claim_car, name="claim_car"),

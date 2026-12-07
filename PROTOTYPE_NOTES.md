@@ -16,8 +16,8 @@ registries** (one per make/model), each with its own cars and moderators.
 app/
   config/                 Django project settings/URLs
   registry/               The registry app
-    models.py             Registry, Car, Photo, ClaimRequest, Flag,
-                          AccountProfile
+    models.py             Registry, ResearchLink, Car, Photo,
+                          ClaimRequest, Flag, AccountProfile
     views.py              Public pages (home, list, detail, summary)
                           plus phase 2: signup, email verification,
                           claims, My cars, owner editing, submissions,
@@ -27,8 +27,8 @@ app/
     tokens.py             Email-verification token generator
     templates/registry/   base / home / car_list / car_detail /
                           registry_summary (+ _breakdown table include),
-                          signup / claim / my_cars / car_add / car_edit /
-                          moderation / flag
+                          research, signup / claim / my_cars / car_add /
+                          car_edit / moderation / flag
     management/commands/import_legacy.py   Legacy dump importer
   templates/registration/ Login + password-reset pages (Django auth
                           URLs are wired)
@@ -82,6 +82,10 @@ app/
     ready for owners to fill in as they claim their cars.
 - **Photo** — belongs to a Car; a car can have any number of photos,
   with caption and sort order.
+- **ResearchLink** — belongs to a Registry; an external research
+  link (title, URL, optional description, sort order) shown on the
+  registry's Research page and maintained in the admin (see
+  "Research page" below).
 
 ## Imported data
 
@@ -113,7 +117,7 @@ To rebuild from scratch:
 ```bash
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py import_legacy
-.venv/bin/python verify.py        # 223 end-to-end checks
+.venv/bin/python verify.py        # 244 end-to-end checks
 ```
 
 ## Admin
@@ -389,6 +393,37 @@ that needs it.
 six visibilities — anonymous, plain account, this registry's
 moderator, another registry's moderator, staff, superuser — plus
 cleanup of the test accounts and registry they create.
+
+## Research page
+
+Added Dec 7, 2026, at Mark's request. Each registry has a
+**Research page** at `/r/<slug>/research/`, linked from the header
+registry menu between Summary and Add a car. It lists the
+registry's external research links — market checks, shipping
+calculators, auction results — each opening in a new tab
+(`target="_blank" rel="noopener noreferrer"`), with an optional
+short description under the title. A registry with no links shows
+a "No research links yet" note and still returns 200.
+
+Links are data, not code: a `ResearchLink` model (registry FK,
+title, URL, optional description, sort order; listed in that
+order, ties by title) registered in the Django admin, so links
+are added, edited and reordered per registry with no code
+change. The Fiat X1/9 registry's first three links — The Daily
+Vroom's shipping calculator, Go Ask Sam's market check, and
+Bring a Trailer's Fiat X1/9 page — were seeded by data migration
+`0007_seed_fiat_research_links`: idempotent (`get_or_create` on
+registry + URL, so admin edits survive) and a silent no-op when
+the fiat-x1-9 registry is absent, which is what makes the
+production deploy work with just a `migrate`.
+
+21 further checks in verify.py (244 total, all passing) cover
+the seeded links' exact URLs and order, the Research menu link
+(and its position between Summary and Add a car) in the header
+of the list, detail and summary pages, the research page's
+new-tab anchors, the admin section, the link-less registry's
+placeholder page, and cleanup back to the pristine state (the
+three seeded links are part of that state now).
 
 ## Still deliberately left undone
 

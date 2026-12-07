@@ -63,6 +63,7 @@
   {# Per-registry menu: add future registry menu items here. #}
   <nav class="registry-menu" aria-label="{{ registry.name }} menu">
     <a href="{% url 'registry:registry_summary' registry.slug %}">Summary</a>
+    <a href="{% url 'registry:registry_research' registry.slug %}">Research</a>
     <a href="{% url 'registry:car_add' registry.slug %}">Add a car</a>
   </nav>
   {% endif %}

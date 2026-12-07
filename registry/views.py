@@ -362,6 +362,23 @@ def registry_summary(request, slug):
     )
 
 
+def registry_research(request, slug):
+    """Public Research page for one registry: its external research
+    links (market checks, shipping calculators, auction results),
+    maintained per registry in the admin via ResearchLink. A registry
+    with no links yet gets a short placeholder note, not an error.
+    """
+    registry = get_object_or_404(Registry, slug=slug)
+    return render(
+        request,
+        "registry/research.html",
+        {
+            "registry": registry,
+            "links": registry.research_links.all(),
+        },
+    )
+
+
 # ---------------------------------------------------------------- accounts
 
 def signup(request):

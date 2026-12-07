@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Car, ClaimRequest, Flag, Photo, Registry
+from .models import Car, ClaimRequest, Flag, Photo, Registry, ResearchLink
 
 
 class PhotoInline(admin.TabularInline):
@@ -58,6 +58,15 @@ class CarAdmin(admin.ModelAdmin):
                        "legacy_user_id", "legacy_picture"),
         }),
     )
+
+
+@admin.register(ResearchLink)
+class ResearchLinkAdmin(admin.ModelAdmin):
+    # Research links are maintained here, per registry — adding or
+    # reordering a link needs no code change.
+    list_display = ("title", "registry", "url", "sort_order")
+    list_filter = ("registry",)
+    search_fields = ("title", "url", "description")
 
 
 @admin.register(Photo)
