@@ -11,41 +11,66 @@
 
 <form method="get" action="">
   <input type="search" name="q" value="{{ query }}" placeholder="Search VIN, owner, country, or year">
+  {% if sort %}<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}">{% endif %}
+  {% if per_page != "50" %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
   <button type="submit">Search</button>
   {% if query %}<a href="{% url 'registry:car_list' registry.slug %}">Clear</a>{% endif %}
+</form>
+
+<form method="get" action="">
+  <label>View
+    <select name="per_page" onchange="this.form.submit()">
+      <option value="10"{% if per_page == "10" %} selected{% endif %}>10 per page</option>
+      <option value="50"{% if per_page == "50" %} selected{% endif %}>50 per page</option>
+      <option value="100"{% if per_page == "100" %} selected{% endif %}>100 per page</option>
+      <option value="all"{% if per_page == "all" %} selected{% endif %}>All</option>
+    </select>
+  </label>
+  {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+  {% if sort %}<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}">{% endif %}
+  <noscript><button type="submit">Apply</button></noscript>
 </form>
 
 <p class="muted">{{ page.paginator.count }} car{{ page.paginator.count|pluralize }} found</p>
 
 <table>
   <thead>
-    <tr><th>Year</th><th>VIN / chassis</th><th>Owner</th><th>Location</th><th>Status</th><th></th></tr>
+    <tr>
+      <th></th>
+      {% for col in columns %}
+      <th><a href="{{ col.url }}">{{ col.label }}{% if col.active %} {{ col.indicator }}{% endif %}</a></th>
+      {% endfor %}
+      <th></th>
+    </tr>
   </thead>
   <tbody>
   {% for car in page %}
     <tr>
+      <td class="thumb">{% with photo=car.photos.first %}{% if photo %}<a href="{% url 'registry:car_detail' registry.slug car.pk %}"><img src="{{ photo.image.url }}" alt="Photo of {{ car }}" loading="lazy"></a>{% endif %}{% endwith %}</td>
       <td>{{ car.year }}</td>
       <td>{{ car.vin }}</td>
       <td>{% if car.show_owner_name %}{{ car.owner_name }}{% endif %}</td>
-      <td>{% if car.show_city and car.city %}{{ car.city }}, {% endif %}{{ car.state }}{% if car.state and car.country %}, {% endif %}{{ car.country }}</td>
+      <td>{% if car.show_city %}{{ car.city }}{% endif %}</td>
+      <td>{{ car.state }}</td>
+      <td>{{ car.country }}</td>
       <td>{% if car.status != "unknown" %}{{ car.get_status_display }}{% endif %}</td>
       <td><a href="{% url 'registry:car_detail' registry.slug car.pk %}">Details</a></td>
     </tr>
   {% empty %}
-    <tr><td colspan="6">No cars match.</td></tr>
+    <tr><td colspan="9">No cars match.</td></tr>
   {% endfor %}
   </tbody>
 </table>
 
 <div class="pagination">
   {% if page.has_previous %}
-    <a href="?q={{ query }}&page=1">&laquo; First</a>
-    <a href="?q={{ query }}&page={{ page.previous_page_number }}">Previous</a>
+    <a href="?q={{ query|urlencode }}&sort={{ sort }}&dir={{ dir }}&per_page={{ per_page }}&page=1">&laquo; First</a>
+    <a href="?q={{ query|urlencode }}&sort={{ sort }}&dir={{ dir }}&per_page={{ per_page }}&page={{ page.previous_page_number }}">Previous</a>
   {% endif %}
   <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
   {% if page.has_next %}
-    <a href="?q={{ query }}&page={{ page.next_page_number }}">Next</a>
-    <a href="?q={{ query }}&page={{ page.paginator.num_pages }}">Last &raquo;</a>
+    <a href="?q={{ query|urlencode }}&sort={{ sort }}&dir={{ dir }}&per_page={{ per_page }}&page={{ page.next_page_number }}">Next</a>
+    <a href="?q={{ query|urlencode }}&sort={{ sort }}&dir={{ dir }}&per_page={{ per_page }}&page={{ page.paginator.num_pages }}">Last &raquo;</a>
   {% endif %}
 </div>
 {% endblock %}

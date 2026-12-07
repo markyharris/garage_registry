@@ -112,7 +112,7 @@ To rebuild from scratch:
 ```bash
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py import_legacy
-.venv/bin/python verify.py        # 144 end-to-end checks
+.venv/bin/python verify.py        # 177 end-to-end checks
 ```
 
 ## Admin
@@ -125,8 +125,9 @@ To rebuild from scratch:
 ## Verification (all passing, Dec 6, 2026)
 
 - Home page returns 200 and lists the Fiat X1/9 registry with 266 cars.
-- Car list returns 200, paginates (25/page, 11 pages), search works on
-  VIN, owner, country and year.
+- Car list returns 200, paginates (50/page by default; see the
+  list-controls section below), search works on VIN, owner, country
+  and year.
 - Car 106's detail page shows its history and its `X19.jpg` photo; the
   photo file itself serves with 200.
 - Cars 96, 179 and 228 correctly have no photos; car 134's photo linked.
@@ -267,6 +268,37 @@ records end to end, and moderators only ever see exceptions.
   verification — handled by the verified-address comparison.
 - Verification links expire with Django's password-reset timeout
   (3 days by default); My cars has a resend button.
+
+## List page controls — sortable columns, page sizes, thumbnails
+
+Added Dec 6, 2026, at Mark's request. All state lives in the query
+string (`?q=…&sort=…&dir=…&per_page=…&page=…`), so list URLs stay
+shareable, and each control carries the others' state: sorting keeps
+the search and page size, changing page size keeps search and sort,
+and pagination links keep all three.
+
+- **Sortable columns:** Year, VIN, Owner, City, State, Country and
+  Status are separate columns whose headers are links; clicking one
+  sorts by it, clicking the active one flips direction (▲/▼ marks
+  the active column). Sorting is case-insensitive, stable (ties keep
+  the legacy order), and blanks sort last in both directions. The
+  old combined Location cell was split into City / State / Country
+  to make each sortable; display preferences still apply (city only
+  when the owner opted in, name only when shown). Unknown sort keys
+  or directions fall back to the default legacy ordering.
+- **Page sizes:** a "View" selector offers exactly 10 / 50 / 100 /
+  All, default 50. "All" renders the whole registry on one page.
+  Unoffered values fall back to 50.
+- **Thumbnails:** each row shows the car's first photo at 80×60
+  (cropped to fit, `loading="lazy"`) linking to its detail page;
+  cars without a photo get an empty cell.
+
+33 further checks in verify.py (177 total, all passing) cover the
+full sorted sequences for year (both directions) and owner against
+an independent Python-side ordering, every page size, search +
+sort + page-size composition including state carried in links and
+forms, garbage-parameter fallbacks, and thumbnail presence/absence
+per row.
 
 ## Still deliberately left undone
 

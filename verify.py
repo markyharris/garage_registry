@@ -763,6 +763,194 @@ check("phase 2 cleanup: car B email restored",
       Car.objects.get(pk=car_b.pk).owner_email_private
       == car_b_orig["owner_email_private"])
 
+# ------------------------------------------------------- List page controls
+# Sortable columns, the page-size selector (10 / 50 / 100 / All) and
+# photo thumbnails on the public car list. Runs against the pristine
+# 266-car registry restored by the phase 2 cleanup above.
+from html import unescape as html_unescape  # noqa: E402
+
+from django.db.models import Q as LsQ  # noqa: E402
+
+
+def ls_rows(page_html):
+    tbody = page_html.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
+    return re.findall(r"<tr>(.*?)</tr>", tbody, re.S)
+
+
+def ls_cells(row_html):
+    # Cell order: thumb, year, VIN, owner, city, state, country,
+    # status, details link.
+    return [
+        html_unescape(re.sub(r"<[^>]+>", "", cell)).strip()
+        for cell in re.findall(r"<td[^>]*>(.*?)</td>", row_html, re.S)
+    ]
+
+
+def ls_row_for(page_html, car):
+    for row in ls_rows(page_html):
+        if f"/cars/{car.pk}/" in row:
+            return row
+    return ""
+
+
+def ls_expected(values, descending=False):
+    """The ordering the view must produce, computed independently in
+    plain Python: case-insensitive, stable, blanks last either way."""
+    vals = [v.strip() for v in values]
+    nonblank = sorted(
+        (v for v in vals if v), key=str.lower, reverse=descending
+    )
+    return nonblank + [v for v in vals if not v]
+
+
+ls_approved = Car.objects.filter(
+    registry=reg, moderation_status="approved"
+).order_by("legacy_id", "id")
+
+# Default page size is 50 now.
+r = client.get("/r/fiat-x1-9/")
+ls_default_html = r.content.decode()
+check("list default page size is 50",
+      len(ls_rows(ls_default_html)) == 50,
+      f"(got {len(ls_rows(ls_default_html))})")
+
+# Sort by year: the whole 266-car sequence, both directions.
+ls_years = list(ls_approved.values_list("year", flat=True))
+r = client.get("/r/fiat-x1-9/?sort=year&dir=asc&per_page=all")
+ls_asc_html = r.content.decode()
+ls_asc_years = [ls_cells(row)[1] for row in ls_rows(ls_asc_html)]
+check("sort=year asc returns all 266 rows", len(ls_asc_years) == 266)
+check("sort=year ascending order is correct",
+      ls_asc_years == ls_expected(ls_years),
+      f"(first rows: {ls_asc_years[:3]})")
+check("sort=year asc shows the up indicator", "Year ▲" in ls_asc_html)
+r = client.get("/r/fiat-x1-9/?sort=year&dir=desc&per_page=all")
+ls_desc_html = r.content.decode()
+ls_desc_years = [ls_cells(row)[1] for row in ls_rows(ls_desc_html)]
+check("sort=year descending order is correct",
+      ls_desc_years == ls_expected(ls_years, descending=True),
+      f"(first rows: {ls_desc_years[:3]})")
+check("sort=year desc shows the down indicator", "Year ▼" in ls_desc_html)
+
+# Sort by owner name.
+ls_owners = list(ls_approved.values_list("owner_name", flat=True))
+r = client.get("/r/fiat-x1-9/?sort=owner&dir=asc&per_page=all")
+ls_got_owners = [ls_cells(row)[3] for row in ls_rows(r.content.decode())]
+check("sort=owner ascending order is correct",
+      ls_got_owners == ls_expected(ls_owners),
+      f"(first rows: {ls_got_owners[:3]})")
+
+# Sort by status (all legacy cars are "unknown", so this is a smoke
+# check that the column sorts without erroring).
+r = client.get("/r/fiat-x1-9/?sort=status&dir=asc&per_page=all")
+check("sort=status returns 200 with all rows",
+      r.status_code == 200 and len(ls_rows(r.content.decode())) == 266)
+
+# Page sizes.
+r = client.get("/r/fiat-x1-9/?per_page=10")
+ls_p10 = r.content.decode()
+check("per_page=10 shows 10 rows", len(ls_rows(ls_p10)) == 10)
+check("per_page=10 paginates to 27 pages", "Page 1 of 27" in ls_p10)
+r = client.get("/r/fiat-x1-9/?per_page=100")
+ls_p100 = r.content.decode()
+check("per_page=100 shows 100 rows", len(ls_rows(ls_p100)) == 100)
+check("per_page selector marks 100 selected",
+      '<option value="100" selected>' in ls_p100)
+r = client.get("/r/fiat-x1-9/?per_page=all")
+ls_pall = r.content.decode()
+check("per_page=all shows all 266 rows on one page",
+      len(ls_rows(ls_pall)) == 266 and "Page 1 of 1" in ls_pall)
+check("per_page selector marks All selected",
+      '<option value="all" selected>' in ls_pall)
+
+# Search + sort + page size compose, and each control's links/forms
+# carry the other controls' state. The term is picked from the data:
+# a year whose full search-match set (the view's own Q) is 11..100.
+ls_term, ls_matches = None, None
+for ls_year in (
+    ls_approved.values("year").annotate(n=Count("id"))
+    .order_by("-n").values_list("year", flat=True)
+):
+    ls_found = ls_approved.filter(
+        LsQ(vin__icontains=ls_year)
+        | LsQ(owner_name__icontains=ls_year, show_owner_name=True)
+        | LsQ(country__icontains=ls_year)
+        | LsQ(year__icontains=ls_year)
+    )
+    if 11 <= ls_found.count() <= 100:
+        ls_term, ls_matches = ls_year, ls_found
+        break
+check("compose fixture: found a search term with 11..100 matches",
+      ls_term is not None)
+if ls_term is not None:
+    r = client.get(
+        f"/r/fiat-x1-9/?q={ls_term}&sort=year&dir=desc&per_page=10"
+    )
+    ls_comp = r.content.decode()
+    check("search+sort+per_page returns 200", r.status_code == 200)
+    check("search+sort+per_page count text matches the filtered total",
+          f"{ls_matches.count()} cars found" in ls_comp,
+          f"(ORM: {ls_matches.count()})")
+    ls_comp_rows = ls_rows(ls_comp)
+    check("search+sort+per_page shows 10 rows", len(ls_comp_rows) == 10)
+    ls_comp_years = [ls_cells(row)[1] for row in ls_comp_rows]
+    ls_exp_years = ls_expected(
+        list(ls_matches.order_by("legacy_id", "id")
+             .values_list("year", flat=True)),
+        descending=True,
+    )
+    check("search+sort+per_page first page is the sorted top 10",
+          ls_comp_years == ls_exp_years[:10],
+          f"(got {ls_comp_years[:3]}, want {ls_exp_years[:3]})")
+    ls_next = re.search(r'href="([^"]*page=2")', ls_comp)
+    check("pagination Next link keeps q, sort, dir and per_page",
+          ls_next is not None
+          and f"q={ls_term}" in ls_next.group(1)
+          and "sort=year" in ls_next.group(1)
+          and "dir=desc" in ls_next.group(1)
+          and "per_page=10" in ls_next.group(1),
+          f"({ls_next.group(1) if ls_next else 'no Next link'})")
+    ls_vin_link = re.search(r'href="([^"]*sort=vin[^"]*)"', ls_comp)
+    check("sort header link keeps q and per_page",
+          ls_vin_link is not None
+          and f"q={ls_term}" in ls_vin_link.group(1)
+          and "per_page=10" in ls_vin_link.group(1))
+    check("search/view forms carry each other's state as hidden inputs",
+          f'name="q" value="{ls_term}"' in ls_comp
+          and 'name="sort" value="year"' in ls_comp
+          and 'name="dir" value="desc"' in ls_comp
+          and 'name="per_page" value="10"' in ls_comp)
+
+# Garbage parameters fall back gracefully.
+r = client.get("/r/fiat-x1-9/?sort=bogus&dir=sideways&per_page=banana")
+ls_garbage = r.content.decode()
+check("garbage sort/dir/per_page still returns 200", r.status_code == 200)
+check("garbage per_page falls back to 50 rows",
+      len(ls_rows(ls_garbage)) == 50)
+check("garbage sort falls back to the default ordering",
+      ls_cells(ls_rows(ls_garbage)[0])[2]
+      == ls_cells(ls_rows(ls_default_html)[0])[2])
+r = client.get("/r/fiat-x1-9/?per_page=7")
+check("unoffered per_page=7 falls back to 50 rows",
+      len(ls_rows(r.content.decode())) == 50)
+
+# Photo thumbnails: car 106 has X19.jpg; car 179 has no photo.
+r = client.get("/r/fiat-x1-9/?q=Melancon&per_page=all")
+ls_row106 = ls_row_for(r.content.decode(), car106)
+check("car 106 found in the list", bool(ls_row106))
+check("car with a photo renders a thumbnail img", "<img" in ls_row106)
+check("thumbnail points at the car's photo",
+      "/media/cars/" in ls_row106 and "X19" in ls_row106)
+check("thumbnail is lazy-loaded", 'loading="lazy"' in ls_row106)
+check("thumbnail links to the car's detail page",
+      f'href="/r/fiat-x1-9/cars/{car106.pk}/"' in ls_row106)
+car179 = Car.objects.get(legacy_id=179)
+r = client.get(f"/r/fiat-x1-9/?q={car179.vin}&per_page=all")
+ls_row179 = ls_row_for(r.content.decode(), car179)
+check("car 179 found in the list", bool(ls_row179))
+check("photoless car renders no img in its row",
+      "<img" not in ls_row179)
+
 print()
 if failures:
     print("FAILURES:", failures)

@@ -1,10 +1,13 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.mail import send_mail
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models.functions import Lower
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -124,6 +127,32 @@ def home(request):
     )
 
 
+# Sortable list columns: URL key -> model field. Every sortable field
+# is text, so sorting is case-insensitive (Lower) and blank values are
+# pushed last in both directions; ties fall back to the model's
+# default legacy ordering so the sort is stable.
+LIST_SORTS = {
+    "year": "year",
+    "vin": "vin",
+    "owner": "owner_name",
+    "country": "country",
+    "state": "state",
+    "city": "city",
+    "status": "status",
+}
+LIST_COLUMNS = (
+    ("year", "Year"),
+    ("vin", "VIN / chassis"),
+    ("owner", "Owner"),
+    ("city", "City"),
+    ("state", "State"),
+    ("country", "Country"),
+    ("status", "Status"),
+)
+LIST_PER_PAGE_CHOICES = ("10", "50", "100", "all")
+LIST_DEFAULT_PER_PAGE = "50"
+
+
 def car_list(request, slug):
     registry = get_object_or_404(Registry, slug=slug)
     cars = registry.cars.filter(moderation_status=APPROVED)
@@ -137,12 +166,76 @@ def car_list(request, slug):
             | Q(country__icontains=query)
             | Q(year__icontains=query)
         )
-    paginator = Paginator(cars, 25)
+
+    # Sorting: unknown keys/directions fall back to the default
+    # (legacy) ordering rather than erroring.
+    sort = request.GET.get("sort", "")
+    if sort not in LIST_SORTS:
+        sort = ""
+    direction = request.GET.get("dir", "asc")
+    if direction not in ("asc", "desc"):
+        direction = "asc"
+    if sort:
+        field = LIST_SORTS[sort]
+        lowered = Lower(field)
+        cars = cars.annotate(
+            _sort_blank=Case(
+                When(**{field: ""}, then=Value(1)),
+                default=Value(0),
+                output_field=IntegerField(),
+            )
+        ).order_by(
+            "_sort_blank",
+            lowered.desc() if direction == "desc" else lowered.asc(),
+            "legacy_id",
+            "id",
+        )
+
+    # Page size: 10 / 50 / 100 / all, default 50; anything else falls
+    # back to the default. "All" is one page holding the whole list.
+    per_page = request.GET.get("per_page", LIST_DEFAULT_PER_PAGE)
+    if per_page not in LIST_PER_PAGE_CHOICES:
+        per_page = LIST_DEFAULT_PER_PAGE
+    cars = cars.prefetch_related("photos")
+    if per_page == "all":
+        paginator = Paginator(cars, max(cars.count(), 1))
+    else:
+        paginator = Paginator(cars, int(per_page))
     page = paginator.get_page(request.GET.get("page"))
+
+    # Column headers: each links to this same list sorted by that
+    # column (clicking the active column flips its direction) and
+    # carries the current search and page size along, so the three
+    # controls never reset each other.
+    columns = []
+    for key, label in LIST_COLUMNS:
+        params = {"sort": key, "per_page": per_page}
+        if query:
+            params["q"] = query
+        params["dir"] = (
+            "desc" if sort == key and direction == "asc" else "asc"
+        )
+        columns.append(
+            {
+                "label": label,
+                "url": "?" + urlencode(params),
+                "active": sort == key,
+                "indicator": "▲" if direction == "asc" else "▼",
+            }
+        )
+
     return render(
         request,
         "registry/car_list.html",
-        {"registry": registry, "page": page, "query": query},
+        {
+            "registry": registry,
+            "page": page,
+            "query": query,
+            "sort": sort,
+            "dir": direction,
+            "per_page": per_page,
+            "columns": columns,
+        },
     )
 
 
