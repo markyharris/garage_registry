@@ -971,6 +971,9 @@ for label, url in (
           f'<link rel="icon" href="{logo_url}">' in html)
     check(f"logo: {label} page shows the logo next to the title",
           f'<h1><img class="registry-logo" src="{logo_url}"' in html)
+    h1 = html.split("<h1>", 1)[1].split("</h1>", 1)[0]
+    check(f"logo: {label} page H1 renders its title text (no raw template braces)",
+          "{" not in h1 and "Fiat" in h1, f"(h1: {h1[:80]!r})")
 r = client.get(logo_url)
 check("logo URL itself serves 200", r.status_code == 200,
       f"({logo_url} -> {r.status_code})")

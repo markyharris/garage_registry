@@ -2,7 +2,7 @@
 {% block title %}Edit — {{ car.year }} {{ registry.make }} {{ registry.model }}{% endblock %}
 {% block content %}
 <p><a href="{% url 'registry:my_cars' %}">&larr; My cars</a></p>
-<h1>{% include "registry/_registry_logo.html" %}Edit: { car.year } { registry.make } { registry.model }</h1>
+<h1>{% include "registry/_registry_logo.html" %}Edit: {{ car.year }} {{ registry.make }} {{ registry.model }}</h1>
 <p class="muted">{{ registry.name }} · VIN {{ car.vin|default:"not recorded" }}
 {% if car.moderation_status != "approved" %} · <span class="tag">{{ car.get_moderation_status_display }}</span>{% endif %}</p>
 
