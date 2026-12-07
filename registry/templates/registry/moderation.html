@@ -9,7 +9,7 @@ issue reports. Everything else runs itself.</p>
 <h2>Registry settings</h2>
 {% for registry in registries %}
   <div class="card">
-    <strong>{{ registry.name }}</strong> —
+    <strong>{% include "registry/_registry_logo.html" with logo_class="registry-logo-sm" %}{ registry.name }</strong> —
     auto-approve new cars: <strong>{% if registry.auto_approve_cars %}on{% else %}off{% endif %}</strong>
     <form method="post" action="" style="display:inline">
       {% csrf_token %}

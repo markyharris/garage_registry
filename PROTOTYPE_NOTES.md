@@ -39,7 +39,8 @@ app/
 
 ## Data model
 
-- **Registry** — name, slug, make, model, description, a
+- **Registry** — name, slug, make, model, description, an optional
+  `logo` image (see "Registry logos" below), a
   `moderators` many-to-many to users (per-registry moderation,
   enforced by the phase 2 moderation queue), and `auto_approve_cars`
   (phase 2, default **off**): when on, new car submissions from
@@ -112,7 +113,7 @@ To rebuild from scratch:
 ```bash
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py import_legacy
-.venv/bin/python verify.py        # 177 end-to-end checks
+.venv/bin/python verify.py        # 197 end-to-end checks
 ```
 
 ## Admin
@@ -299,6 +300,45 @@ an independent Python-side ordering, every page size, search +
 sort + page-size composition including state carried in links and
 forms, garbage-parameter fallbacks, and thumbnail presence/absence
 per row.
+
+## Registry logos
+
+Added Dec 7, 2026, at Mark's request. Each registry can show its
+make's corporate logo next to the registry title on its pages and
+as those pages' browser tab icon (favicon). Site pages with no
+single registry in context (home, login, the cross-registry
+moderation queue) get no favicon change.
+
+The logo for a registry resolves in one place — the `Registry`
+model's `logo_url` property — in this order:
+
+1. The registry's uploaded `logo` image (an `ImageField` storing
+   under `media/registry_logos/`, editable in the Django admin).
+   This is the no-code path for future registries.
+2. A bundled static file at `registry/static/registry/logos/<slug>.png`
+   in the registry app, when that file exists.
+3. No logo: pages render with no logo image and no favicon link.
+
+The Fiat X1/9 registry uses route 2: its logo is the red FIAT
+wordmark from Wikimedia Commons (`File:Fiat logo.svg`, PNG
+rendition, lightly padded), saved as
+`registry/static/registry/logos/fiat-x1-9.png`. To give a new
+registry a bundled logo instead of an admin upload, drop a PNG at
+that path named after the registry's slug and it is picked up
+automatically. Templates render the header image through the
+`registry/_registry_logo.html` include (CSS class `registry-logo`,
+40 px tall) and the base template emits the favicon link whenever
+a registry with a resolved logo is in context. (Local dev serves
+app static files through `staticfiles_urlpatterns()` in
+`config/urls.py` under DEBUG; production serves `/static/` from
+STATIC_ROOT as before.)
+
+20 further checks in verify.py (197 total, all passing) cover the
+resolution order (bundled file, uploaded field winning over it,
+no-logo registry rendering cleanly), the favicon and title image
+on the list, detail and summary pages, the logo URL serving 200
+as a PNG, the home page staying logo-free, and the logo field's
+presence on the admin change form.
 
 ## Still deliberately left undone
 

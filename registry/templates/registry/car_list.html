@@ -2,7 +2,7 @@
 {% block title %}{{ registry.name }}{% endblock %}
 {% block content %}
 <p><a href="{% url 'registry:home' %}">&larr; All registries</a></p>
-<h1>{{ registry.name }}</h1>
+<h1>{% include "registry/_registry_logo.html" %}{ registry.name }</h1>
 {% if registry.description %}<p>{{ registry.description }}</p>{% endif %}
 <p><a href="{% url 'registry:registry_summary' registry.slug %}">Summary statistics</a> — totals and breakdowns for this registry, with no owner details.</p>
 {% if user.is_authenticated %}

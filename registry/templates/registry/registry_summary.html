@@ -2,7 +2,7 @@
 {% block title %}{{ registry.name }} — Summary{% endblock %}
 {% block content %}
 <p><a href="{% url 'registry:car_list' registry.slug %}">&larr; Back to the car list</a></p>
-<h1>{{ registry.name }} — Summary</h1>
+<h1>{% include "registry/_registry_logo.html" %}{ registry.name } — Summary</h1>
 <p class="muted">Aggregate statistics for this registry. This page shows totals and
 breakdowns only — no individual owner or car details.</p>
 

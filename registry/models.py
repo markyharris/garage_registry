@@ -1,4 +1,6 @@
 from django.conf import settings
+from django.contrib.staticfiles import finders
+from django.contrib.staticfiles.storage import staticfiles_storage
 from django.db import models
 
 
@@ -28,6 +30,15 @@ class Registry(models.Model):
                   "wait in the moderation queue. Does not affect the "
                   "claim-your-car flow.",
     )
+    logo = models.ImageField(
+        upload_to="registry_logos/",
+        blank=True,
+        help_text="The make's corporate logo, shown next to this "
+                  "registry's title and used as its pages' tab icon. "
+                  "Optional: if left blank, a bundled logo file named "
+                  "after the registry slug is used when one exists "
+                  "(registry/static/registry/logos/<slug>.png).",
+    )
 
     class Meta:
         verbose_name_plural = "registries"
@@ -35,6 +46,23 @@ class Registry(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def logo_url(self):
+        """URL of this registry's logo, or "" when it has none.
+
+        Resolution order: (1) the uploaded `logo` field; (2) a bundled
+        static file at registry/logos/<slug>.png in the registry app's
+        static files; (3) no logo. Templates use this one property for
+        both the header image and the favicon, so the rule lives here
+        and nowhere else.
+        """
+        if self.logo:
+            return self.logo.url
+        bundled = f"registry/logos/{self.slug}.png"
+        if finders.find(bundled):
+            return staticfiles_storage.url(bundled)
+        return ""
 
 
 class Car(models.Model):

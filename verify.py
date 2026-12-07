@@ -951,6 +951,76 @@ check("car 179 found in the list", bool(ls_row179))
 check("photoless car renders no img in its row",
       "<img" not in ls_row179)
 
+# ------------------------------------------------------- Registry logos
+# The make's corporate logo appears next to the registry title and as
+# the favicon on that registry's pages. Resolution: uploaded logo
+# field, else a bundled static file named after the slug, else none.
+fiat = Registry.objects.get(slug="fiat-x1-9")
+logo_url = fiat.logo_url
+check("fiat logo resolves to the bundled static file",
+      logo_url == "/static/registry/logos/fiat-x1-9.png",
+      f"(got {logo_url!r})")
+for label, url in (
+    ("list", "/r/fiat-x1-9/"),
+    ("detail", f"/r/fiat-x1-9/cars/{car106.pk}/"),
+    ("summary", "/r/fiat-x1-9/summary/"),
+):
+    r = client.get(url)
+    html = r.content.decode()
+    check(f"logo: {label} page favicon points at the logo",
+          f'<link rel="icon" href="{logo_url}">' in html)
+    check(f"logo: {label} page shows the logo next to the title",
+          f'<h1><img class="registry-logo" src="{logo_url}"' in html)
+r = client.get(logo_url)
+check("logo URL itself serves 200", r.status_code == 200,
+      f"({logo_url} -> {r.status_code})")
+check("logo URL serves a PNG", r.headers.get("Content-Type") == "image/png")
+r = client.get("/")
+check("logo: home page has no logo favicon", 'rel="icon"' not in r.content.decode())
+check("logo: home page has no logo img",
+      '<img class="registry-logo"' not in r.content.decode())
+
+# A registry with no logo anywhere renders cleanly without one.
+plain = Registry.objects.create(
+    name="Logo Less Test Registry", slug="logo-less-test",
+    make="Testmake", model="Testmodel",
+)
+try:
+    check("logo-less registry resolves to no logo", plain.logo_url == "")
+    r = client.get("/r/logo-less-test/")
+    html = r.content.decode()
+    check("logo-less list page 200", r.status_code == 200)
+    check("logo-less page has no logo favicon", 'rel="icon"' not in html)
+    check("logo-less page has no logo img",
+          '<img class="registry-logo"' not in html)
+
+    # An uploaded logo takes precedence over any bundled file.
+    buf = io.BytesIO()
+    PILImage.new("RGB", (8, 8), (200, 0, 0)).save(buf, "PNG")
+    plain.logo = SimpleUploadedFile(
+        "test-logo.png", buf.getvalue(), content_type="image/png")
+    plain.save()
+    check("uploaded logo wins the resolution order",
+          plain.logo_url.startswith("/media/registry_logos/"),
+          f"(got {plain.logo_url!r})")
+    r = client.get("/r/logo-less-test/")
+    check("uploaded logo appears as the page favicon",
+          f'<link rel="icon" href="{plain.logo_url}">' in r.content.decode())
+finally:
+    if plain.logo:
+        plain.logo.delete(save=False)
+    plain.delete()
+check("logo test registry cleaned up", Registry.objects.count() == 1)
+
+# The admin change form offers the logo upload.
+client.logout()
+check("admin login for the logo-form check",
+      client.login(username="admin", password="admin-prototype"))
+r = client.get(f"/admin/registry/registry/{fiat.pk}/change/")
+check("admin registry change form includes the logo field",
+      r.status_code == 200 and 'name="logo"' in r.content.decode())
+client.logout()
+
 print()
 if failures:
     print("FAILURES:", failures)

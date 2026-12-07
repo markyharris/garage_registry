@@ -2,7 +2,7 @@
 {% block title %}Add a car — {{ registry.name }}{% endblock %}
 {% block content %}
 <p><a href="{% url 'registry:car_list' registry.slug %}">&larr; Back to {{ registry.name }}</a></p>
-<h1>Add a car to {{ registry.name }}</h1>
+<h1>{% include "registry/_registry_logo.html" %}Add a car to { registry.name }</h1>
 <p>Fill in what you know — blanks are fine, and you can come back and
 add more later. Check the VIN carefully: if this car is already in
 the registry, you'll be pointed to its existing record so you can

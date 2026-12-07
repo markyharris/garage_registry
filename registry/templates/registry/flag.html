@@ -2,7 +2,7 @@
 {% block title %}Report an issue — {{ registry.name }}{% endblock %}
 {% block content %}
 <p><a href="{% url 'registry:car_detail' registry.slug car.pk %}">&larr; Back to the car</a></p>
-<h1>Report an issue</h1>
+<h1>{% include "registry/_registry_logo.html" %}Report an issue</h1>
 <p>With the record of the {{ car.year }} {{ registry.make }}
 {{ registry.model }} (VIN {{ car.vin|default:"not recorded" }}).
 A moderator will take a look — thanks for helping keep the registry
