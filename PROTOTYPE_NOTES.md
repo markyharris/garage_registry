@@ -113,7 +113,7 @@ To rebuild from scratch:
 ```bash
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py import_legacy
-.venv/bin/python verify.py        # 197 end-to-end checks
+.venv/bin/python verify.py        # 211 end-to-end checks
 ```
 
 ## Admin
@@ -339,6 +339,32 @@ no-logo registry rendering cleanly), the favicon and title image
 on the list, detail and summary pages, the logo URL serving 200
 as a PNG, the home page staying logo-free, and the logo field's
 presence on the admin change form.
+
+## Header registry menu
+
+Added Dec 7, 2026, at Mark's request. The registry actions that
+used to sit as link paragraphs at the top of the car list body —
+"Summary statistics" and "Add a car to this registry" — now live
+in the dark blue site header as a per-registry menu, so they are
+present on every page of the registry (list, detail, summary, add,
+claim, edit, flag). Mark plans to add more items here over time.
+
+The menu is a single `registry-menu` nav block in `base.html`,
+rendered only when a registry is in the page context, styled as a
+slim second row inside the header under a faint divider. Its items
+— currently **Summary** (the registry's summary page) and **Add a
+car** (its add-a-car page) — are plain links built from the current
+registry's slug; future items are added as more links in that one
+block. Pages with no single registry in context (home, login,
+signup, My cars, the cross-registry moderation queue) show no menu.
+The account links at the right of the header are unchanged, as are
+the home page's own per-registry "Summary statistics" links and the
+list page's "← All registries" back link.
+
+11 further checks in verify.py (211 total, all passing) cover the
+menu links' labels and hrefs in the header of the list, detail and
+summary pages, the removal of both old link paragraphs from the
+list body, and the home page header carrying no menu.
 
 ## Still deliberately left undone
 

@@ -1024,6 +1024,44 @@ check("admin registry change form includes the logo field",
       r.status_code == 200 and 'name="logo"' in r.content.decode())
 client.logout()
 
+# ------------------------------------------------------- Header registry menu
+# "Summary" and "Add a car" live in the site header on every page of a
+# registry (moved out of the car list body); pages with no registry in
+# context show neither.
+def header_of(html):
+    return html.split("<header>", 1)[1].split("</header>", 1)[0]
+
+
+summary_href = "/r/fiat-x1-9/summary/"
+add_href = "/r/fiat-x1-9/add/"
+for label, url in (
+    ("list", "/r/fiat-x1-9/"),
+    ("detail", f"/r/fiat-x1-9/cars/{car106.pk}/"),
+    ("summary", "/r/fiat-x1-9/summary/"),
+):
+    r = client.get(url)
+    header = header_of(r.content.decode())
+    check(f"menu: {label} page header has the Summary menu link",
+          f'<a href="{summary_href}">Summary</a>' in header)
+    check(f"menu: {label} page header has the Add a car menu link",
+          f'<a href="{add_href}">Add a car</a>' in header)
+
+r = client.get("/r/fiat-x1-9/")
+html = r.content.decode()
+check("menu: list body no longer has the Summary statistics paragraph",
+      "Summary statistics" not in html)
+check("menu: list body no longer has the Add a car to this registry link",
+      "Add a car to this registry" not in html)
+
+r = client.get("/")
+header = header_of(r.content.decode())
+check("menu: home page header has no Summary menu link",
+      f'<a href="{summary_href}">Summary</a>' not in header)
+check("menu: home page header has no Add a car menu link",
+      f'<a href="{add_href}">Add a car</a>' not in header)
+check("menu: home page header has no registry menu",
+      "registry-menu" not in header)
+
 print()
 if failures:
     print("FAILURES:", failures)

@@ -11,6 +11,8 @@
   header a { color: #fff; text-decoration: none; }
   header .site-name { font-size: 1.25rem; font-weight: 600; }
   header nav { float: right; font-size: 0.95rem; }
+  header .registry-menu { clear: both; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid rgba(255, 255, 255, 0.25); font-size: 0.95rem; }
+  header .registry-menu a { margin-right: 1.1rem; }
   main { max-width: 960px; margin: 0 auto; padding: 1.2rem; }
   .card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
   table { width: 100%; border-collapse: collapse; background: #fff; }
@@ -57,6 +59,14 @@
       <a href="{% url 'login' %}">Log in</a>
     {% endif %}
   </nav>
+  {% if registry %}
+  {# Per-registry menu: links for the registry in context on this page.
+     Add future registry menu items here. #}
+  <nav class="registry-menu" aria-label="{{ registry.name }} menu">
+    <a href="{% url 'registry:registry_summary' registry.slug %}">Summary</a>
+    <a href="{% url 'registry:car_add' registry.slug %}">Add a car</a>
+  </nav>
+  {% endif %}
 </header>
 <main>
 {% if messages %}
