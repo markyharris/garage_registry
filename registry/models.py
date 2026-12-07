@@ -64,6 +64,26 @@ class Registry(models.Model):
             return staticfiles_storage.url(bundled)
         return ""
 
+    def can_moderate(self, user):
+        """True when `user` counts as a moderator of this registry:
+        staff and superuser accounts always count, and so does any
+        account in this registry's `moderators` list (a moderator of
+        a different registry does not count here). Anonymous users
+        never count.
+
+        This is the one place the rule lives. Templates cannot call
+        methods that take arguments, so they reach it through the
+        `can_moderate` filter in registry_extras:
+        `{% if registry|can_moderate:user %}`. It gates
+        moderator-only page furniture such as the "All registries"
+        back link on the car list.
+        """
+        if user is None or not user.is_authenticated:
+            return False
+        if user.is_staff or user.is_superuser:
+            return True
+        return self.moderators.filter(pk=user.pk).exists()
+
 
 class Car(models.Model):
     """One vehicle in a registry.

@@ -113,7 +113,7 @@ To rebuild from scratch:
 ```bash
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py import_legacy
-.venv/bin/python verify.py        # 211 end-to-end checks
+.venv/bin/python verify.py        # 223 end-to-end checks
 ```
 
 ## Admin
@@ -365,6 +365,30 @@ list page's "← All registries" back link.
 menu links' labels and hrefs in the header of the list, detail and
 summary pages, the removal of both old link paragraphs from the
 list body, and the home page header carrying no menu.
+
+## "All registries" back link — moderator-only
+
+Added Dec 7, 2026, at Mark's request. The "← All registries" back
+link at the top of the car list page is treated as an admin
+function: it renders only when the signed-in user counts as a
+moderator of that registry, and is hidden from anonymous visitors
+and ordinary accounts alike. (The "← Back to <registry>" link on
+the car detail page is a different link and stays public; the home
+page itself is unchanged.)
+
+The rule lives in one place — `Registry.can_moderate(user)`:
+staff and superuser accounts always count, as does any account in
+that registry's `moderators` list; a moderator of a different
+registry does not count. Templates cannot call methods that take
+arguments, so they reach the rule through the `can_moderate`
+filter in `registry/templatetags/registry_extras.py`
+(`{% if registry|can_moderate:user %}`), loaded by the template
+that needs it.
+
+7 further checks in verify.py (223 total, all passing) cover the
+six visibilities — anonymous, plain account, this registry's
+moderator, another registry's moderator, staff, superuser — plus
+cleanup of the test accounts and registry they create.
 
 ## Still deliberately left undone
 

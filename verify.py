@@ -1087,6 +1087,63 @@ for label, url in (
     check(f"raw syntax: {label} page renders no template leftovers",
           "{#" not in html and "{{" not in html and "{%" not in html)
 
+# ------------------------------------------- "All registries" link gate
+# The "← All registries" back link on the car list is an admin
+# function: it renders only for staff/superusers and for moderators
+# of *that* registry — not for anonymous visitors, not for plain
+# signed-in accounts, and not for moderators of other registries.
+fiat_reg = Registry.objects.get(slug="fiat-x1-9")
+back_link = '">&larr; All registries</a>'
+try:
+    def gate_client(username, **flags):
+        User.objects.create_user(
+            username=username, email=f"{username}@example.test",
+            password=ZZ_PASSWORD, **flags)
+        c = Client()
+        c.login(username=username, password=ZZ_PASSWORD)
+        return c
+
+    r = Client().get("/r/fiat-x1-9/")
+    check("back link: anonymous visitor does not see All registries",
+          back_link not in r.content.decode())
+
+    plain_client = gate_client("zzgateplain")
+    r = plain_client.get("/r/fiat-x1-9/")
+    check("back link: signed-in non-moderator does not see All registries",
+          back_link not in r.content.decode())
+
+    fiat_mod_client = gate_client("zzgatefiatmod")
+    fiat_reg.moderators.add(User.objects.get(username="zzgatefiatmod"))
+    r = fiat_mod_client.get("/r/fiat-x1-9/")
+    check("back link: moderator of this registry sees All registries",
+          back_link in r.content.decode())
+
+    other_reg = Registry.objects.create(
+        name="Gate Test Registry", slug="zz-gate-test",
+        make="Testmake", model="Testmodel")
+    other_mod_client = gate_client("zzgateothermod")
+    other_reg.moderators.add(User.objects.get(username="zzgateothermod"))
+    r = other_mod_client.get("/r/fiat-x1-9/")
+    check("back link: moderator of another registry does not see it here",
+          back_link not in r.content.decode())
+
+    staff_client = gate_client("zzgatestaff", is_staff=True)
+    r = staff_client.get("/r/fiat-x1-9/")
+    check("back link: staff account sees All registries",
+          back_link in r.content.decode())
+
+    admin_client = Client()
+    admin_client.login(username="admin", password="admin-prototype")
+    r = admin_client.get("/r/fiat-x1-9/")
+    check("back link: superuser sees All registries",
+          back_link in r.content.decode())
+finally:
+    User.objects.filter(username__startswith="zzgate").delete()
+    Registry.objects.filter(slug="zz-gate-test").delete()
+check("back link gate test data cleaned up",
+      Registry.objects.count() == 1
+      and User.objects.filter(username__startswith="zzgate").count() == 0)
+
 print()
 if failures:
     print("FAILURES:", failures)

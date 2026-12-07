@@ -1,7 +1,8 @@
 {% extends "registry/base.html" %}
+{% load registry_extras %}
 {% block title %}{{ registry.name }}{% endblock %}
 {% block content %}
-<p><a href="{% url 'registry:home' %}">&larr; All registries</a></p>
+{% if registry|can_moderate:user %}<p><a href="{% url 'registry:home' %}">&larr; All registries</a></p>{% endif %}
 <h1>{% include "registry/_registry_logo.html" %}{{ registry.name }}</h1>
 {% if registry.description %}<p>{{ registry.description }}</p>{% endif %}
 
