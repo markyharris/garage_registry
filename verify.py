@@ -1062,6 +1062,21 @@ check("menu: home page header has no Add a car menu link",
 check("menu: home page header has no registry menu",
       "registry-menu" not in header)
 
+# ------------------------------------------------- Raw template syntax
+# Rendered pages must never leak template syntax: no comment tags,
+# variable tags, or block tags may survive into the HTML. (A multi-line
+# {# #} comment is not a Django comment and renders as text — this
+# guard catches that whole family.)
+for label, url in (
+    ("home", "/"),
+    ("list", "/r/fiat-x1-9/"),
+    ("detail", f"/r/fiat-x1-9/cars/{car106.pk}/"),
+    ("summary", "/r/fiat-x1-9/summary/"),
+):
+    html = client.get(url).content.decode()
+    check(f"raw syntax: {label} page renders no template leftovers",
+          "{#" not in html and "{{" not in html and "{%" not in html)
+
 print()
 if failures:
     print("FAILURES:", failures)

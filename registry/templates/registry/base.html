@@ -60,8 +60,7 @@
     {% endif %}
   </nav>
   {% if registry %}
-  {# Per-registry menu: links for the registry in context on this page.
-     Add future registry menu items here. #}
+  {# Per-registry menu: add future registry menu items here. #}
   <nav class="registry-menu" aria-label="{{ registry.name }} menu">
     <a href="{% url 'registry:registry_summary' registry.slug %}">Summary</a>
     <a href="{% url 'registry:car_add' registry.slug %}">Add a car</a>
