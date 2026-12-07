@@ -260,9 +260,12 @@ records end to end, and moderators only ever see exceptions.
 
 ### Phase 2 limitations (known, deliberate)
 
-- Email is the console backend: verification links, password resets
-  and moderator notifications print to the server log locally. A
-  real deployment swaps in SMTP — no code changes needed.
+- Email: locally the console backend (verification links, password
+  resets and moderator notifications print to the server log). In
+  production (config.production), if an `email_config.txt` file with
+  EMAIL_HOST_USER / EMAIL_HOST_PASSWORD lines sits in the project
+  root (server-only, never committed), mail sends through Gmail SMTP
+  with that app password; without the file it stays on console.
 - Moderator notifications go to the registry's listed moderators
   who have an email address; superusers are not emailed.
 - A sold car keeps the *seller's* legacy on-file email, so the next

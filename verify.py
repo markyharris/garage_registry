@@ -1285,6 +1285,52 @@ check("menu test data cleaned up",
       Registry.objects.count() == 1
       and User.objects.filter(username__startswith="zzmenu").count() == 0)
 
+# --------------------------------------------- Production email wiring
+# config.production sends through Gmail SMTP only when a complete
+# email_config.txt sits in the project root; otherwise it keeps the
+# console backend. Exercised in subprocesses so the suite's own
+# settings are untouched; any real email_config.txt is set aside and
+# restored.
+import subprocess as _sp, sys as _sys, os as _os2, json as _json
+_app_dir = _os2.path.dirname(_os2.path.abspath(__file__))
+_cfg_path = _os2.path.join(_app_dir, "email_config.txt")
+_cfg_bak = _cfg_path + ".verify-bak"
+_had_cfg = _os2.path.exists(_cfg_path)
+if _had_cfg:
+    _os2.replace(_cfg_path, _cfg_bak)
+
+def _prod_email():
+    code = (
+        "import importlib, json;"
+        "m = importlib.import_module('config.production');"
+        "print(json.dumps({'backend': getattr(m, 'EMAIL_BACKEND', ''),"
+        " 'user': getattr(m, 'EMAIL_HOST_USER', ''),"
+        " 'pw': getattr(m, 'EMAIL_HOST_PASSWORD', '')}))"
+    )
+    out = _sp.run([_sys.executable, "-c", code], cwd=_app_dir,
+                  capture_output=True, text=True)
+    return _json.loads(out.stdout.strip().splitlines()[-1])
+
+try:
+    d = _prod_email()
+    check("prod email: no config file keeps the console backend",
+          d["backend"].endswith("console.EmailBackend"), f"({d['backend']})")
+    with open(_cfg_path, "w") as fh:
+        fh.write("EMAIL_HOST_USER=testsender@example.com\n")
+        fh.write("EMAIL_HOST_PASSWORD=aaaa bbbb cccc dddd\n")
+    d = _prod_email()
+    check("prod email: complete config switches to Gmail SMTP",
+          d["backend"].endswith("smtp.EmailBackend"), f"({d['backend']})")
+    check("prod email: config user is picked up",
+          d["user"] == "testsender@example.com")
+    check("prod email: app password spaces are stripped",
+          d["pw"] == "aaaabbbbccccdddd")
+finally:
+    if _os2.path.exists(_cfg_path):
+        _os2.remove(_cfg_path)
+    if _had_cfg:
+        _os2.replace(_cfg_bak, _cfg_path)
+
 print()
 if failures:
     print("FAILURES:", failures)

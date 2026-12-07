@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 db.sqlite3
 media/
+
+# Server-only secrets (never commit)
+secret_key.txt
+email_config.txt
