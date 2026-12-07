@@ -117,7 +117,7 @@ To rebuild from scratch:
 ```bash
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py import_legacy
-.venv/bin/python verify.py        # 244 end-to-end checks
+.venv/bin/python verify.py        # 258 end-to-end checks
 ```
 
 ## Admin
@@ -424,6 +424,29 @@ of the list, detail and summary pages, the research page's
 new-tab anchors, the admin section, the link-less registry's
 placeholder page, and cleanup back to the pristine state (the
 three seeded links are part of that state now).
+
+## Header menu: Home and Admin items
+
+Added Dec 7, 2026, at Mark's request. Two more items in the
+header registry menu, which now reads **Home · Summary ·
+Research · Add a car · Admin**:
+
+- **Home** leads the menu and points at *this* registry's home —
+  its car list at `/r/<slug>/` — not the global site home.
+- **Admin** closes the menu and links to the Django admin
+  (`/admin/`). It renders only when the signed-in user can
+  moderate this registry, reusing the same rule as the
+  "All registries" back link: `base.html` loads the
+  `registry_extras` tags and wraps the item in
+  `{% if registry|can_moderate:user %}`, so anonymous visitors,
+  plain accounts and other registries' moderators never see it.
+
+14 further checks in verify.py (258 total, all passing) cover
+the Home link and the full item order on the list, detail and
+summary pages, and the Admin item's visibility — hidden from
+anonymous visitors and a signed-in non-moderator, shown (in
+last position) to a moderator of the registry and to a
+superuser — plus cleanup of the test accounts.
 
 ## Still deliberately left undone
 

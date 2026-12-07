@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load registry_extras %}<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -62,9 +62,11 @@
   {% if registry %}
   {# Per-registry menu: add future registry menu items here. #}
   <nav class="registry-menu" aria-label="{{ registry.name }} menu">
+    <a href="{% url 'registry:car_list' registry.slug %}">Home</a>
     <a href="{% url 'registry:registry_summary' registry.slug %}">Summary</a>
     <a href="{% url 'registry:registry_research' registry.slug %}">Research</a>
     <a href="{% url 'registry:car_add' registry.slug %}">Add a car</a>
+    {% if registry|can_moderate:user %}<a href="{% url 'admin:index' %}">Admin</a>{% endif %}
   </nav>
   {% endif %}
 </header>

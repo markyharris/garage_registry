@@ -1224,6 +1224,67 @@ check("research test data cleaned up (pristine state restored)",
       and Car.objects.count() == 266
       and Photo.objects.count() == 84)
 
+# ------------------------------------------- Header menu: Home and Admin
+# "Home" leads the registry menu and points at *this* registry's car
+# list (not the global site home). "Admin" closes the menu, links to
+# the Django admin, and renders only for users who can moderate this
+# registry (the same can_moderate rule as the "All registries" gate):
+# anonymous visitors, plain accounts and other registries' moderators
+# never see it.
+def menu_of(html):
+    return html.split('<nav class="registry-menu"', 1)[1].split("</nav>", 1)[0]
+
+
+home_href = "/r/fiat-x1-9/"
+admin_link = '<a href="/admin/">Admin</a>'
+for label, url in (
+    ("list", "/r/fiat-x1-9/"),
+    ("detail", f"/r/fiat-x1-9/cars/{car106.pk}/"),
+    ("summary", "/r/fiat-x1-9/summary/"),
+):
+    menu = menu_of(client.get(url).content.decode())
+    check(f"menu home: {label} page menu has the Home link",
+          f'<a href="{home_href}">Home</a>' in menu)
+    positions = [menu.index(f">{label_}</a>") for label_ in
+                 ("Home", "Summary", "Research", "Add a car")]
+    check(f"menu home: {label} page menu order is "
+          "Home, Summary, Research, Add a car",
+          positions == sorted(positions))
+    check(f"menu admin: {label} page hides Admin from anonymous visitors",
+          admin_link not in menu)
+
+try:
+    def menu_client(username, **flags):
+        User.objects.create_user(
+            username=username, email=f"{username}@example.test",
+            password=ZZ_PASSWORD, **flags)
+        c = Client()
+        c.login(username=username, password=ZZ_PASSWORD)
+        return c
+
+    plain_menu_client = menu_client("zzmenuplain")
+    menu = menu_of(plain_menu_client.get("/r/fiat-x1-9/").content.decode())
+    check("menu admin: signed-in non-moderator does not see Admin",
+          admin_link not in menu)
+
+    mod_menu_client = menu_client("zzmenufiatmod")
+    fiat_reg.moderators.add(User.objects.get(username="zzmenufiatmod"))
+    menu = menu_of(mod_menu_client.get("/r/fiat-x1-9/").content.decode())
+    check("menu admin: moderator of this registry sees Admin",
+          admin_link in menu)
+    check("menu admin: Admin is the last menu item for a moderator",
+          menu.index(admin_link) > menu.index(">Add a car</a>"))
+
+    super_menu_client = Client()
+    super_menu_client.login(username="admin", password="admin-prototype")
+    menu = menu_of(super_menu_client.get("/r/fiat-x1-9/").content.decode())
+    check("menu admin: superuser sees Admin", admin_link in menu)
+finally:
+    User.objects.filter(username__startswith="zzmenu").delete()
+check("menu test data cleaned up",
+      Registry.objects.count() == 1
+      and User.objects.filter(username__startswith="zzmenu").count() == 0)
+
 print()
 if failures:
     print("FAILURES:", failures)
