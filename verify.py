@@ -1062,6 +1062,16 @@ check("menu: home page header has no Add a car menu link",
 check("menu: home page header has no registry menu",
       "registry-menu" not in header)
 
+# The header's generic "header nav { float: right }" rule also matches
+# the registry menu nav; the menu's own rule must override the float or
+# the menu drops below the header bar and renders white-on-white.
+import os as _os, re as _re
+_base_css = open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
+                               "registry/templates/registry/base.html")).read()
+_menu_rule = _re.search(r"header \.registry-menu \{([^}]*)\}", _base_css)
+check("menu: registry-menu CSS overrides the header nav float",
+      bool(_menu_rule) and "float: none" in _menu_rule.group(1))
+
 # ------------------------------------------------- Raw template syntax
 # Rendered pages must never leak template syntax: no comment tags,
 # variable tags, or block tags may survive into the HTML. (A multi-line
