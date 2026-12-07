@@ -59,14 +59,55 @@ CAR_EDITABLE_FIELDS = (
 )
 
 
-class CarEditForm(forms.ModelForm):
+YES_NO_UNKNOWN_CHOICES = (
+    ("", "Unknown"),
+    ("Yes", "Yes"),
+    ("No", "No"),
+)
+
+
+class YesNoDropdownMixin:
+    """Present `registered` and `titled` as dropdowns in car forms.
+
+    Both are free-text columns in the database (the legacy registry
+    stored free text there), but in practice they are yes/no facts,
+    so the forms offer Unknown / Yes / No and store those exact
+    strings. If the car being edited already carries some other
+    legacy value (the dump has "TBA" and "Not Applicable"), that
+    value is appended as an extra option so it renders selected and
+    saving the form never silently discards it.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("registered", "titled"):
+            choices = list(YES_NO_UNKNOWN_CHOICES)
+            current = self._stored_value(name)
+            if current and current not in dict(choices):
+                choices.append((current, current))
+            self.fields[name] = forms.ChoiceField(
+                choices=choices,
+                required=False,
+                label=name.capitalize(),
+            )
+
+    def _stored_value(self, name):
+        # For an edit form the instance is the car being edited; for
+        # a fresh submission form it is an unsaved Car with no values.
+        instance = getattr(self, "instance", None)
+        if instance is not None and instance.pk:
+            return getattr(instance, name) or ""
+        return self.initial.get(name, "") or ""
+
+
+class CarEditForm(YesNoDropdownMixin, forms.ModelForm):
     class Meta:
         model = Car
         fields = CAR_EDITABLE_FIELDS
         widgets = {"history": forms.Textarea(attrs={"rows": 6})}
 
 
-class CarSubmissionForm(forms.ModelForm):
+class CarSubmissionForm(YesNoDropdownMixin, forms.ModelForm):
     """A logged-in user adding a car to a registry. Submissions start
     as moderation-pending in the view; the form only collects data."""
 

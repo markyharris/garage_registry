@@ -134,10 +134,8 @@ class Car(models.Model):
         UNKNOWN = "unknown", "Unknown"
 
     class Transmission(models.TextChoices):
-        MANUAL_4 = "manual_4", "4-speed manual"
-        MANUAL_5 = "manual_5", "5-speed manual"
+        MANUAL = "manual", "Manual"
         AUTOMATIC = "automatic", "Automatic"
-        OTHER = "other", "Other"
         UNKNOWN = "unknown", "Unknown"
 
     class ModerationStatus(models.TextChoices):

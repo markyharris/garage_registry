@@ -205,7 +205,7 @@ temp = Car.objects.create(
     state="Arizona",
     country="United States",
     status="driving",
-    transmission="manual_5",
+    transmission="manual",
     variant="Test-spec",
     engine_number="ENG-ZZ-1",
     body_number="BODY-ZZ-1",
@@ -223,7 +223,7 @@ try:
     check("hidden owner name absent from detail page", "Zztest Hiddenowner" not in thtml)
     check("hidden city absent from detail page", "Zztestville" not in thtml)
     check("detail shows status label", "Driving / on the road" in thtml)
-    check("detail shows transmission label", "5-speed manual" in thtml)
+    check("detail shows transmission label", "<dd>Manual</dd>" in thtml)
     check("detail shows variant", "Test-spec" in thtml)
     check("detail shows engine number", "ENG-ZZ-1" in thtml)
     check("detail shows body number", "BODY-ZZ-1" in thtml)
@@ -1284,6 +1284,133 @@ finally:
 check("menu test data cleaned up",
       Registry.objects.count() == 1
       and User.objects.filter(username__startswith="zzmenu").count() == 0)
+
+# --------------------------------------------------- Form dropdowns
+# Fields whose answers are a known, limited set render as pull-down
+# selectors. Transmission is a model choice field, simplified by
+# migration 0008 to Manual / Automatic / Unknown. Registered and
+# titled stay free-text columns (the legacy data is free text) but
+# the submission and edit forms present them as Unknown / Yes / No
+# dropdowns; a stored legacy value outside that set ("Not
+# Applicable", "TBA") is added as an extra option on the edit form
+# so opening and saving the car never silently wipes it.
+import importlib as _importlib  # noqa: E402
+
+from django.apps import apps as _global_apps  # noqa: E402
+
+
+def select_options(html, name):
+    """(value, label) pairs of the <select name="..."> in html."""
+    m = re.search(
+        rf'<select[^>]*name="{name}"[^>]*>(.*?)</select>', html, re.S)
+    if not m:
+        return None
+    return re.findall(
+        r'<option value="([^"]*)"[^>]*>([^<]*)</option>', m.group(1))
+
+
+drop_client = Client()
+drop_user = User.objects.create_user(
+    username="zzdrop", email="zzdrop@example.test", password=ZZ_PASSWORD)
+drop_client.login(username="zzdrop", password=ZZ_PASSWORD)
+na_car = Car.objects.filter(registered="Not Applicable").first()
+na_orig = {
+    "registered": na_car.registered, "titled": na_car.titled,
+    "claimed_by_id": na_car.claimed_by_id,
+}
+try:
+    # Model display labels for the simplified choice set.
+    check("transmission display: manual reads Manual",
+          Car(transmission="manual").get_transmission_display() == "Manual")
+    check("transmission display: automatic reads Automatic",
+          Car(transmission="automatic").get_transmission_display()
+          == "Automatic")
+
+    # The add page renders the three fields as selects with exactly
+    # the intended options.
+    r = drop_client.get("/r/fiat-x1-9/add/")
+    check("dropdowns: add page 200", r.status_code == 200)
+    add_html = r.content.decode()
+    check("dropdowns: add transmission is a select with "
+          "Manual/Automatic/Unknown only",
+          select_options(add_html, "transmission") == [
+              ("manual", "Manual"), ("automatic", "Automatic"),
+              ("unknown", "Unknown")],
+          f"(got {select_options(add_html, 'transmission')})")
+    for field in ("registered", "titled"):
+        check(f"dropdowns: add {field} is a select with "
+              "Unknown/Yes/No only",
+              select_options(add_html, field) == [
+                  ("", "Unknown"), ("Yes", "Yes"), ("No", "No")],
+              f"(got {select_options(add_html, field)})")
+
+    # A submission posted through the dropdowns saves the values.
+    r = drop_client.post("/r/fiat-x1-9/add/", {
+        "vin": "ZZDROP001", "year": "1980", "owner_name": "Zz Drop",
+        "status": "unknown", "transmission": "manual",
+        "registered": "Yes", "titled": "No",
+    })
+    check("dropdowns: submission redirects", r.status_code == 302)
+    drop_car = Car.objects.get(vin="ZZDROP001")
+    check("dropdowns: submission saved transmission=manual",
+          drop_car.transmission == "manual")
+    check("dropdowns: submission saved registered=Yes, titled=No",
+          drop_car.registered == "Yes" and drop_car.titled == "No")
+    drop_car.delete()
+
+    # Migration 0008's data mapping collapses the old stored values.
+    mig0008 = _importlib.import_module(
+        "registry.migrations.0008_alter_car_transmission")
+    scratch = {}
+    for value in ("manual_4", "manual_5", "other", "automatic"):
+        scratch[value] = Car.objects.create(
+            registry=reg, vin=f"ZZMIG-{value}", transmission=value)
+    mig0008.map_transmissions(_global_apps, None)
+    for old, new in (("manual_4", "manual"), ("manual_5", "manual"),
+                     ("other", "unknown"), ("automatic", "automatic")):
+        scratch[old].refresh_from_db()
+        check(f"dropdowns: migration maps {old} -> {new}",
+              scratch[old].transmission == new,
+              f"(got {scratch[old].transmission})")
+    for car in scratch.values():
+        car.delete()
+
+    # Editing the legacy car whose registered value sits outside the
+    # dropdown set: the value appears as a selected extra option, and
+    # saving the form unchanged preserves it.
+    na_car.claimed_by = drop_user
+    na_car.save()
+    r = drop_client.get(f"/r/fiat-x1-9/cars/{na_car.pk}/edit/")
+    check("dropdowns: edit page 200 for the Not Applicable car",
+          r.status_code == 200)
+    edit_html = r.content.decode()
+    check("dropdowns: edit registered select carries the legacy value",
+          ("Not Applicable", "Not Applicable")
+          in (select_options(edit_html, "registered") or []),
+          f"(got {select_options(edit_html, 'registered')})")
+    check("dropdowns: legacy value renders selected",
+          '<option value="Not Applicable" selected>' in edit_html)
+    r = drop_client.post(
+        f"/r/fiat-x1-9/cars/{na_car.pk}/edit/",
+        zz_car_form_data(na_car))
+    check("dropdowns: edit save redirects", r.status_code == 302)
+    na_car.refresh_from_db()
+    check("dropdowns: edit save preserves registered=Not Applicable",
+          na_car.registered == "Not Applicable",
+          f"(got {na_car.registered!r})")
+finally:
+    Car.objects.filter(vin__startswith="ZZDROP").delete()
+    Car.objects.filter(vin__startswith="ZZMIG-").delete()
+    na_car.claimed_by_id = na_orig["claimed_by_id"]
+    na_car.registered = na_orig["registered"]
+    na_car.titled = na_orig["titled"]
+    na_car.save()
+    User.objects.filter(username="zzdrop").delete()
+check("dropdowns test data cleaned up (pristine state restored)",
+      Car.objects.count() == 266
+      and Photo.objects.count() == 84
+      and not User.objects.filter(username="zzdrop").exists()
+      and Car.objects.get(pk=na_car.pk).registered == "Not Applicable")
 
 # --------------------------------------------- Production email wiring
 # config.production sends through Gmail SMTP only when a complete

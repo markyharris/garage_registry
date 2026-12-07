@@ -61,8 +61,11 @@ app/
       phase 2 for the mark-as-sold action).
     - `variant` — free-text market/trim variant (e.g. "US-spec"),
       blank by default; free text keeps it model-agnostic.
-    - `transmission` — 4-speed manual / 5-speed manual / automatic /
-      other / unknown (default **unknown**).
+    - `transmission` — manual / automatic / unknown (default
+      **unknown**). Originally a five-value set (4-speed manual /
+      5-speed manual / automatic / other / unknown), simplified in
+      the dropdown pass below; migration `0008` maps the old values
+      onto the new set.
     - `engine_number`, `body_number` (the Bertone number on an X1/9),
       `city` — text, blank by default.
     - Owner display preferences: `show_owner_name` (default **on** —
@@ -117,7 +120,7 @@ To rebuild from scratch:
 ```bash
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py import_legacy
-.venv/bin/python verify.py        # 258 end-to-end checks
+.venv/bin/python verify.py        # 281 end-to-end checks
 ```
 
 ## Admin
@@ -450,6 +453,44 @@ summary pages, and the Admin item's visibility — hidden from
 anonymous visitors and a signed-in non-moderator, shown (in
 last position) to a moderator of the registry and to a
 superuser — plus cleanup of the test accounts.
+
+## Form dropdowns — transmission, registered, titled
+
+Added Dec 7, 2026, at Mark's request (after he used the Add a car
+page): any field whose options are known and limited is a pull-down
+selector instead of a text box.
+
+- **Transmission** — the model choices are simplified to exactly
+  **Manual / Automatic / Unknown** (default Unknown). Migration
+  `0008_alter_car_transmission` first maps stored values
+  (manual_4 and manual_5 → manual, other → unknown; automatic and
+  unknown unchanged) and then alters the field, so detail pages and
+  the summary breakdown read "Manual" / "Automatic" through the
+  usual `get_transmission_display` mechanism.
+- **Registered / titled** — these stay free-text columns (no model
+  change, no data migration: the legacy data is free text), but
+  both the submission form and the owner edit form present them as
+  dropdowns via a shared `YesNoDropdownMixin` in `forms.py`:
+  Unknown (stored as blank) / Yes / No, storing those exact
+  strings. When a car being edited carries a legacy value outside
+  that set (the dump has "TBA" and "Not Applicable"), the mixin
+  appends that value as an extra option, so it renders selected and
+  saving the form never silently wipes it.
+- Status was already a model-choice select and is unchanged;
+  variant, colors, engine size and fuel delivery stay free text —
+  the data shows genuinely open-ended values there (Weber setups,
+  engine swaps).
+
+19 further checks in verify.py (281 total, all passing) cover the
+display labels, the exact option sets rendered on the add page, a
+submission posted with transmission=manual / registered=Yes /
+titled=No saving those values, migration 0008's mapping function
+run against scratch rows for every old value, and an edit of the
+legacy "Not Applicable" car showing that value as a selected extra
+option and preserving it through a save — ending back at the
+pristine 266-car / 84-photo state. (The phase 1 display-preference
+fixture now uses transmission "manual" and expects the "Manual"
+label, following the new choice set.)
 
 ## Still deliberately left undone
 
