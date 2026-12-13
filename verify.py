@@ -1088,8 +1088,8 @@ check("menu: home page header has no Add a car menu link",
 # All registries plus a link to each registry's car list.
 check("menu: home page header has the site menu strip",
       "registry-menu" in header)
-check("menu: home page site menu has the All registries link",
-      '<a href="/">All registries</a>' in header)
+check("menu: home page site menu hides All registries from anonymous",
+      '<a href="/">All registries</a>' not in header)
 check("menu: home page site menu links to the Fiat car list",
       '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in header)
 
@@ -1285,6 +1285,8 @@ for label, url in (
           positions == sorted(positions))
     check(f"menu admin: {label} page hides Admin from anonymous visitors",
           admin_link not in menu)
+    check(f"menu my cars: {label} page hides My cars from anonymous",
+          '<a href="/my-cars/">My cars</a>' not in menu)
 
 try:
     def menu_client(username, **flags):
@@ -1299,6 +1301,8 @@ try:
     menu = menu_of(plain_menu_client.get("/r/fiat-x1-9/").content.decode())
     check("menu admin: signed-in non-moderator does not see Admin",
           admin_link not in menu)
+    check("menu my cars: signed-in user sees My cars in the registry menu",
+          '<a href="/my-cars/">My cars</a>' in menu)
 
     mod_menu_client = menu_client("zzmenufiatmod")
     fiat_reg.moderators.add(User.objects.get(username="zzmenufiatmod"))
@@ -1314,14 +1318,23 @@ try:
     check("menu admin: superuser sees Admin", admin_link in menu)
 
     # Pages with no single registry (My cars, moderation) carry the
-    # site menu: a link back to each registry's car list.
+    # site menu: a link back to each registry's car list. The "All
+    # registries" link in it is gated like the car list's back link:
+    # staff, superusers and moderators only.
     mycars_menu_client = menu_client("zzmenumycars")
     menu = menu_of(mycars_menu_client.get("/my-cars/").content.decode())
     check("menu site: My cars page header has the site menu",
           '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in menu)
+    check("menu site: plain user does not see All registries",
+          '<a href="/">All registries</a>' not in menu)
     menu = menu_of(mod_menu_client.get("/moderation/").content.decode())
     check("menu site: moderation page header has the site menu",
           '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in menu)
+    check("menu site: moderator sees All registries",
+          '<a href="/">All registries</a>' in menu)
+    menu = menu_of(super_menu_client.get("/").content.decode())
+    check("menu site: superuser sees All registries on the home page",
+          '<a href="/">All registries</a>' in menu)
 finally:
     User.objects.filter(username__startswith="zzmenu").delete()
 check("menu test data cleaned up",
