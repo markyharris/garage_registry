@@ -1084,8 +1084,14 @@ check("menu: home page header has no Summary menu link",
       f'<a href="{summary_href}">Summary</a>' not in header)
 check("menu: home page header has no Add a car menu link",
       f'<a href="{add_href}">Add a car</a>' not in header)
-check("menu: home page header has no registry menu",
-      "registry-menu" not in header)
+# Pages with no single registry get the site menu in the same strip:
+# All registries plus a link to each registry's car list.
+check("menu: home page header has the site menu strip",
+      "registry-menu" in header)
+check("menu: home page site menu has the All registries link",
+      '<a href="/">All registries</a>' in header)
+check("menu: home page site menu links to the Fiat car list",
+      '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in header)
 
 # The header's generic "header nav { float: right }" rule also matches
 # the registry menu nav; the menu's own rule must override the float or
@@ -1306,6 +1312,16 @@ try:
     super_menu_client.login(username="admin", password="admin-prototype")
     menu = menu_of(super_menu_client.get("/r/fiat-x1-9/").content.decode())
     check("menu admin: superuser sees Admin", admin_link in menu)
+
+    # Pages with no single registry (My cars, moderation) carry the
+    # site menu: a link back to each registry's car list.
+    mycars_menu_client = menu_client("zzmenumycars")
+    menu = menu_of(mycars_menu_client.get("/my-cars/").content.decode())
+    check("menu site: My cars page header has the site menu",
+          '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in menu)
+    menu = menu_of(mod_menu_client.get("/moderation/").content.decode())
+    check("menu site: moderation page header has the site menu",
+          '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in menu)
 finally:
     User.objects.filter(username__startswith="zzmenu").delete()
 check("menu test data cleaned up",

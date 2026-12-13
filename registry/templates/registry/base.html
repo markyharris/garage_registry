@@ -75,6 +75,13 @@
     <a href="{% url 'registry:car_add' registry.slug %}">Add a car</a>
     {% if registry|can_moderate:user %}<a href="{% url 'admin:index' %}" target="_blank" rel="noopener">Admin</a>{% endif %}
   </nav>
+  {% else %}
+  {# Site menu: same strip on pages with no single registry. #}
+  <nav class="registry-menu" aria-label="Site menu">
+    <a href="{% url 'registry:home' %}">All registries</a>
+    {% for reg in all_registries %}<a href="{% url 'registry:car_list' reg.slug %}">{{ reg.name }}</a>{% endfor %}
+    {% if user.is_authenticated %}<a href="{% url 'registry:my_cars' %}">My cars</a>{% endif %}
+  </nav>
   {% endif %}
 </header>
 <main>
