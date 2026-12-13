@@ -43,12 +43,12 @@
     <tr>
       <td class="thumb">{% with photo=car.photos.first %}{% if photo %}<a href="{% url 'registry:car_detail' registry.slug car.pk %}"><img src="{{ photo.image.url }}" alt="Photo of {{ car }}" loading="lazy"></a>{% endif %}{% endwith %}</td>
       <td>{{ car.year }}</td>
-      <td>{{ car.vin }}</td>
+      <td class="vin">{{ car.vin }}</td>
       <td>{% if car.show_owner_name %}{{ car.owner_name }}{% endif %}</td>
       <td>{% if car.show_city %}{{ car.city }}{% endif %}</td>
       <td>{{ car.state }}</td>
       <td>{{ car.country }}</td>
-      <td>{% if car.status != "unknown" %}{{ car.get_status_display }}{% endif %}</td>
+      <td>{% if car.status != "unknown" %}<span class="badge">{{ car.get_status_display }}</span>{% endif %}</td>
       <td><a href="{% url 'registry:car_detail' registry.slug car.pk %}">Details</a></td>
     </tr>
   {% empty %}

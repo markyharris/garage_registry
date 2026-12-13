@@ -3,49 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Vehicle Registries{% endblock %}</title>
+<title>{% block title %}Garage Registry{% endblock %}</title>
 {% if registry and registry.logo_url %}<link rel="icon" href="{{ registry.logo_url }}">{% endif %}
 <style>
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #222; background: #f7f7f5; }
-  header { background: #274156; color: #fff; padding: 0.9rem 1.2rem; }
-  header a { color: #fff; text-decoration: none; }
-  header .site-name { font-size: 1.25rem; font-weight: 600; }
+  body { font-family: Georgia, "Times New Roman", serif; margin: 0; color: #26241f; background: #f5efe1; }
+  header { background: #5a1f26; color: #f5efe1; padding: 0.9rem 1.2rem; border-bottom: 4px double #c9a227; }
+  header a { color: #f5efe1; text-decoration: none; }
+  header a:hover { text-decoration: underline; }
+  header .site-name { font-size: 1.3rem; font-weight: 600; }
+  header .mark { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: #c9a227; color: #5a1f26; border: 2px solid #f5efe1; font-weight: bold; font-size: 1rem; margin-right: 0.55rem; vertical-align: middle; }
   header nav { float: right; font-size: 0.95rem; }
-  header .registry-menu { float: none; clear: both; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid rgba(255, 255, 255, 0.25); font-size: 0.95rem; }
+  header nav button { background: transparent; color: #f5efe1; border: 1px solid #f5efe1; }
+  header .registry-menu { float: none; clear: both; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid rgba(245, 239, 225, 0.35); font-size: 0.95rem; }
   header .registry-menu a { margin-right: 1.1rem; }
   main { max-width: 960px; margin: 0 auto; padding: 1.2rem; }
-  .card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
-  table { width: 100%; border-collapse: collapse; background: #fff; }
-  th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid #e5e5e0; vertical-align: top; }
-  th { background: #eef1f3; }
+  h1, h2, h3 { color: #5a1f26; }
+  a { color: #5a1f26; }
+  .card { background: #fffdf6; border: 1px solid #d8cfb4; border-radius: 6px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+  table { width: 100%; border-collapse: collapse; background: #fffdf6; }
+  th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid #d8cfb4; vertical-align: top; }
+  th { color: #5a1f26; text-transform: uppercase; font-size: 0.82rem; letter-spacing: 0.07em; border-bottom: 3px double #5a1f26; }
   dl { display: grid; grid-template-columns: 190px 1fr; row-gap: 0.35rem; }
-  dt { font-weight: 600; color: #555; }
+  dt { font-weight: 600; color: #6d6350; }
   dd { margin: 0; }
-  .photos img { max-width: 420px; width: 100%; height: auto; border: 1px solid #ccc; border-radius: 4px; }
+  .photos img { max-width: 420px; width: 100%; height: auto; border: 1px solid #a5977a; border-radius: 4px; }
   td.thumb { width: 92px; }
-  td.thumb img { width: 80px; height: 60px; object-fit: cover; display: block; border: 1px solid #ccc; border-radius: 4px; }
+  td.thumb img { width: 80px; height: 60px; object-fit: cover; display: block; border: 1px solid #a5977a; border-radius: 4px; }
   .photos figure { margin: 0 0 1rem 0; }
-  .pagination { margin: 1rem 0; }
+  .pagination { margin: 1rem 0; color: #6d6350; }
   .pagination a, .pagination span { margin-right: 0.6rem; }
-  input[type="search"] { padding: 0.45rem; width: 320px; max-width: 80%; }
-  button { padding: 0.45rem 0.9rem; }
-  .muted { color: #666; }
+  input[type="search"] { padding: 0.45rem; width: 320px; max-width: 80%; background: #fffdf6; border: 1px solid #a5977a; font-family: inherit; color: #26241f; }
+  button { padding: 0.45rem 0.9rem; background: #5a1f26; color: #f5efe1; border: 1px solid #c9a227; font-family: inherit; cursor: pointer; }
+  .muted { color: #6d6350; }
   .history { white-space: pre-wrap; }
   .messages { list-style: none; padding: 0; }
-  .messages li { background: #e7f2e4; border: 1px solid #b9d3b2; border-radius: 6px; padding: 0.6rem 0.9rem; margin-bottom: 0.5rem; }
+  .messages li { background: #eef3e2; border: 1px solid #b9c49a; border-radius: 6px; padding: 0.6rem 0.9rem; margin-bottom: 0.5rem; }
   .messages li.error { background: #f9e7e4; border-color: #d3aca2; }
   form .errorlist { color: #a02723; list-style: none; padding: 0; margin: 0.2rem 0; }
-  input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea { padding: 0.45rem; width: 420px; max-width: 90%; }
+  input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea { padding: 0.45rem; width: 420px; max-width: 90%; background: #fffdf6; border: 1px solid #a5977a; font-family: inherit; color: #26241f; }
   input[type="checkbox"] { width: auto; }
-  .helptext { color: #666; font-size: 0.9rem; display: block; }
-  .tag { background: #eef1f3; border-radius: 4px; padding: 0.1rem 0.45rem; font-size: 0.85rem; }
+  .helptext { color: #6d6350; font-size: 0.9rem; display: block; }
+  .tag { background: #e7dcc0; border: 1px solid #c9a227; color: #5c4a12; border-radius: 9px; padding: 0.1rem 0.5rem; font-size: 0.85rem; }
+  .badge { background: #e7dcc0; border: 1px solid #c9a227; color: #5c4a12; border-radius: 9px; padding: 0.08rem 0.5rem; font-size: 0.85rem; white-space: nowrap; }
+  .vin { font-family: "Courier New", monospace; }
   .registry-logo { height: 40px; width: auto; vertical-align: middle; margin-right: 0.6rem; }
   .registry-logo-sm { height: 24px; width: auto; vertical-align: middle; margin-right: 0.4rem; }
 </style>
 </head>
 <body>
 <header>
-  <a class="site-name" href="{% url 'registry:home' %}">Vehicle Registries</a>
+  <a class="site-name" href="{% url 'registry:home' %}"><span class="mark">GR</span>Garage Registry</a>
   <nav>
     {% if user.is_authenticated %}
       Signed in as {{ user.username }} ·

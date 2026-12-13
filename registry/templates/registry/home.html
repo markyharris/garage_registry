@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
-{% block title %}Vehicle Registries{% endblock %}
+{% block title %}Garage Registry{% endblock %}
 {% block content %}
-<h1>Vehicle registries</h1>
+<h1>Garage Registry</h1>
 <p class="muted">Owner registries for classic and collectible vehicles. Pick a registry to browse its cars.</p>
 <p class="muted">{{ total_registries }} registr{{ total_registries|pluralize:"y,ies" }} · {{ total_cars }} car{{ total_cars|pluralize }} in total.</p>
 {% for registry in registries %}
