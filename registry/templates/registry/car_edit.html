@@ -11,7 +11,8 @@
   <p class="muted">A car can have up to {{ photo_limit }} photos, each
   up to 5 MB (JPEG, PNG or GIF) — you can select several at once
   below. The first photo is the one shown next to the car in the
-  list; use the arrow buttons to change the order. You can delete a
+  list; use the Move left and Move right buttons to change the
+  order. You can delete a
   photo at any time to make room for another. This car has
   {{ photo_count }} of {{ photo_limit }}.</p>
   {% for photo in car.photos.all %}
@@ -27,13 +28,13 @@
         {% if not forloop.first %}
         <form method="post" action="{% url 'registry:photo_move' registry.slug car.pk photo.pk 'earlier' %}" style="display:inline">
           {% csrf_token %}
-          <button type="submit" title="Move earlier" style="padding:0.15rem 0.5rem">&larr;</button>
+          <button type="submit" style="padding:0.15rem 0.5rem">&larr; Move left</button>
         </form>
         {% endif %}
         {% if not forloop.last %}
         <form method="post" action="{% url 'registry:photo_move' registry.slug car.pk photo.pk 'later' %}" style="display:inline">
           {% csrf_token %}
-          <button type="submit" title="Move later" style="padding:0.15rem 0.5rem">&rarr;</button>
+          <button type="submit" style="padding:0.15rem 0.5rem">Move right &rarr;</button>
         </form>
         {% endif %}
       </div>
