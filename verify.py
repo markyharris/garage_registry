@@ -1080,18 +1080,18 @@ check("menu: list body no longer has the Add a car to this registry link",
 
 r = client.get("/")
 header = header_of(r.content.decode())
-check("menu: home page header has no Summary menu link",
-      f'<a href="{summary_href}">Summary</a>' not in header)
-check("menu: home page header has no Add a car menu link",
-      f'<a href="{add_href}">Add a car</a>' not in header)
-# Pages with no single registry get the site menu in the same strip:
-# All registries plus a link to each registry's car list.
-check("menu: home page header has the site menu strip",
+check("menu: home page header has the Summary menu link",
+      f'<a href="{summary_href}">Summary</a>' in header)
+check("menu: home page header has the Add a car menu link",
+      f'<a href="{add_href}">Add a car</a>' in header)
+# One menu on every page: the home page carries the same strip,
+# pointing at the (first) registry; "All registries" stays gated.
+check("menu: home page header has the menu strip",
       "registry-menu" in header)
-check("menu: home page site menu hides All registries from anonymous",
+check("menu: home page menu hides All registries from anonymous",
       '<a href="/">All registries</a>' not in header)
-check("menu: home page site menu links to the Fiat car list",
-      '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in header)
+check("menu: home page menu has the Home link to the Fiat car list",
+      '<a href="/r/fiat-x1-9/">Home</a>' in header)
 
 # The header's generic "header nav { float: right }" rule also matches
 # the registry menu nav; the menu's own rule must override the float or
@@ -1317,24 +1317,36 @@ try:
     menu = menu_of(super_menu_client.get("/r/fiat-x1-9/").content.decode())
     check("menu admin: superuser sees Admin", admin_link in menu)
 
-    # Pages with no single registry (My cars, moderation) carry the
-    # site menu: a link back to each registry's car list. The "All
-    # registries" link in it is gated like the car list's back link:
-    # staff, superusers and moderators only.
+    # One menu on every page: pages with no registry in the URL
+    # (My cars, moderation, home) render the identical strip, and
+    # "All registries" stays gated to staff/superusers/moderators.
     mycars_menu_client = menu_client("zzmenumycars")
     menu = menu_of(mycars_menu_client.get("/my-cars/").content.decode())
-    check("menu site: My cars page header has the site menu",
-          '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in menu)
+    check("menu site: My cars page header has the menu",
+          '<a href="/r/fiat-x1-9/">Home</a>' in menu)
     check("menu site: plain user does not see All registries",
           '<a href="/">All registries</a>' not in menu)
     menu = menu_of(mod_menu_client.get("/moderation/").content.decode())
-    check("menu site: moderation page header has the site menu",
-          '<a href="/r/fiat-x1-9/">Fiat X1/9 Registry</a>' in menu)
+    check("menu site: moderation page header has the menu",
+          '<a href="/r/fiat-x1-9/">Home</a>' in menu)
     check("menu site: moderator sees All registries",
           '<a href="/">All registries</a>' in menu)
     menu = menu_of(super_menu_client.get("/").content.decode())
     check("menu site: superuser sees All registries on the home page",
           '<a href="/">All registries</a>' in menu)
+    super_menus = {
+        menu_of(super_menu_client.get(url).content.decode())
+        for url in ("/", "/r/fiat-x1-9/", "/my-cars/", "/moderation/")
+    }
+    check("menu site: superuser menu is identical on every page",
+          len(super_menus) == 1)
+    anon_menus = {
+        menu_of(Client().get(url).content.decode())
+        for url in ("/", "/r/fiat-x1-9/",
+                    f"/r/fiat-x1-9/cars/{car106.pk}/")
+    }
+    check("menu site: anonymous menu is identical on every page",
+          len(anon_menus) == 1)
 finally:
     User.objects.filter(username__startswith="zzmenu").delete()
 check("menu test data cleaned up",

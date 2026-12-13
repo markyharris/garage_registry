@@ -66,22 +66,16 @@
       <a href="{% url 'login' %}">Log in</a>
     {% endif %}
   </nav>
-  {% if registry %}
-  {# Per-registry menu: add future registry menu items here. #}
-  <nav class="registry-menu" aria-label="{{ registry.name }} menu">
-    <a href="{% url 'registry:car_list' registry.slug %}">Home</a>
-    <a href="{% url 'registry:registry_summary' registry.slug %}">Summary</a>
-    <a href="{% url 'registry:registry_research' registry.slug %}">Research</a>
-    <a href="{% url 'registry:car_add' registry.slug %}">Add a car</a>
-    {% if user.is_authenticated %}<a href="{% url 'registry:my_cars' %}">My cars</a>{% endif %}
-    {% if registry|can_moderate:user %}<a href="{% url 'admin:index' %}" target="_blank" rel="noopener">Admin</a>{% endif %}
-  </nav>
-  {% else %}
-  {# Site menu: same strip on pages with no single registry. #}
+  {% if menu_registry %}
+  {# One menu, identical on every page; it points at menu_registry. #}
   <nav class="registry-menu" aria-label="Site menu">
     {% if show_all_registries %}<a href="{% url 'registry:home' %}">All registries</a>{% endif %}
-    {% for reg in all_registries %}<a href="{% url 'registry:car_list' reg.slug %}">{{ reg.name }}</a>{% endfor %}
+    <a href="{% url 'registry:car_list' menu_registry.slug %}">Home</a>
+    <a href="{% url 'registry:registry_summary' menu_registry.slug %}">Summary</a>
+    <a href="{% url 'registry:registry_research' menu_registry.slug %}">Research</a>
+    <a href="{% url 'registry:car_add' menu_registry.slug %}">Add a car</a>
     {% if user.is_authenticated %}<a href="{% url 'registry:my_cars' %}">My cars</a>{% endif %}
+    {% if menu_registry|can_moderate:user %}<a href="{% url 'admin:index' %}" target="_blank" rel="noopener">Admin</a>{% endif %}
   </nav>
   {% endif %}
 </header>
