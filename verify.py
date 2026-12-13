@@ -500,6 +500,30 @@ try:
     check("refused upload stored nothing",
           Photo.objects.count() == photos_before + 1)
 
+    # --- Batch upload and reordering -------------------------------------
+    r = owner_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/photos/add/",
+        {"image": [SimpleUploadedFile("zz1.png", zz_png(),
+                                      content_type="image/png"),
+                   SimpleUploadedFile("zz2.png", zz_png(),
+                                      content_type="image/png")],
+         "caption": "Zz batch"},
+    )
+    check("batch upload redirects", r.status_code == 302)
+    check("batch upload stored both",
+          Photo.objects.count() == photos_before + 3)
+    uploaded_photos.extend(
+        Photo.objects.filter(car=car_a, caption="Zz batch"))
+    first_photo = car_a.photos.first()
+    r = owner_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/photos/{first_photo.pk}/move/later/")
+    check("photo move redirects", r.status_code == 302)
+    check("photo move changed which photo is first",
+          car_a.photos.first().pk != first_photo.pk)
+    r = stranger_client.post(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/photos/{first_photo.pk}/move/later/")
+    check("non-owner photo move refused (403)", r.status_code == 403)
+
     # --- Sold: record stays, claim released ------------------------------
     owner_client.post(f"/r/fiat-x1-9/cars/{car_b.pk}/sold/", {})
     car_b.refresh_from_db()

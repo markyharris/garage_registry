@@ -677,10 +677,33 @@ def photo_upload(request, slug, pk):
         return redirect("registry:car_edit", slug=slug, pk=pk)
     form = PhotoUploadForm(request.POST, request.FILES)
     if form.is_valid():
-        photo = form.save(commit=False)
-        photo.car = car
-        photo.save()
-        messages.success(request, "Photo added.")
+        files = form.cleaned_data["image"]
+        caption = form.cleaned_data["caption"]
+        room = MAX_PHOTOS_PER_CAR - car.photos.count()
+        added = files[:room]
+        order = (
+            car.photos.order_by("-sort_order")
+            .values_list("sort_order", flat=True)
+            .first()
+            or 0
+        )
+        for upload in added:
+            order += 10
+            Photo.objects.create(
+                car=car, image=upload, caption=caption, sort_order=order
+            )
+        if len(added) == 1:
+            messages.success(request, "Photo added.")
+        elif added:
+            messages.success(request, f"Added {len(added)} photos.")
+        skipped = len(files) - len(added)
+        if skipped:
+            messages.error(
+                request,
+                f"{skipped} photo{'s' if skipped != 1 else ''} not "
+                f"added — a car can have at most "
+                f"{MAX_PHOTOS_PER_CAR}. Delete some to make room.",
+            )
     else:
         for errors in form.errors.values():
             for error in errors:
@@ -699,6 +722,31 @@ def photo_delete(request, slug, pk, photo_pk):
     photo.image.delete(save=False)
     photo.delete()
     messages.success(request, "Photo deleted.")
+    return redirect("registry:car_edit", slug=slug, pk=pk)
+
+
+@login_required
+@require_POST
+def photo_move(request, slug, pk, photo_pk, direction):
+    registry = get_object_or_404(Registry, slug=slug)
+    car = get_object_or_404(Car, registry=registry, pk=pk)
+    if not user_owns_car(request.user, car):
+        raise PermissionDenied("You can only change your own cars' photos.")
+    if direction not in ("earlier", "later"):
+        raise Http404("Unknown direction")
+    photo = get_object_or_404(Photo, car=car, pk=photo_pk)
+    photos = list(car.photos.all())
+    index = photos.index(photo)
+    swap = index - 1 if direction == "earlier" else index + 1
+    if 0 <= swap < len(photos):
+        photos[index], photos[swap] = photos[swap], photos[index]
+        # Renumber the whole car (10, 20, 30...) so the stored order
+        # always matches the display order, legacy all-zero rows too.
+        for i, item in enumerate(photos):
+            new_order = (i + 1) * 10
+            if item.sort_order != new_order:
+                item.sort_order = new_order
+                item.save(update_fields=["sort_order"])
     return redirect("registry:car_edit", slug=slug, pk=pk)
 
 

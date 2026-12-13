@@ -123,30 +123,67 @@ class CarSubmissionForm(YesNoDropdownMixin, forms.ModelForm):
         widgets = {"history": forms.Textarea(attrs={"rows": 6})}
 
 
-class PhotoUploadForm(forms.ModelForm):
-    class Meta:
-        model = Photo
-        fields = ("image", "caption")
-
-    def clean_image(self):
-        image = self.cleaned_data["image"]
-        if image.size > MAX_PHOTO_BYTES:
-            raise forms.ValidationError(
-                f"That photo is {image.size / (1024 * 1024):.1f} MB; "
-                f"the limit is {MAX_PHOTO_BYTES // (1024 * 1024)} MB. "
-                "Please resize it and try again."
-            )
-        # Django's ImageField already rejects non-images; verify with
-        # Pillow directly too, so a renamed non-image never reaches
-        # storage even if field validation changes.
-        try:
-            image.seek(0)
-            with Image.open(image) as probe:
-                probe.verify()
-        except Exception:
-            raise forms.ValidationError(
-                "That file is not a valid image. Please upload a "
-                "JPEG, PNG, GIF or similar photo file."
-            )
+def validate_photo_image(image):
+    """The per-file upload rules (size cap, genuine image), shared by
+    every upload path. Raises ValidationError with a friendly message
+    naming the file; returns the file ready to save."""
+    if image.size > MAX_PHOTO_BYTES:
+        raise forms.ValidationError(
+            f"{image.name} is {image.size / (1024 * 1024):.1f} MB; "
+            f"the limit is {MAX_PHOTO_BYTES // (1024 * 1024)} MB. "
+            "Please resize it and try again."
+        )
+    # An ImageField already rejects non-images; verify with Pillow
+    # directly too, so a renamed non-image never reaches storage
+    # even if field validation changes.
+    try:
         image.seek(0)
-        return image
+        with Image.open(image) as probe:
+            probe.verify()
+    except Exception:
+        raise forms.ValidationError(
+            f"{image.name} is not a valid image. Please upload a "
+            "JPEG, PNG, GIF or similar photo file."
+        )
+    image.seek(0)
+    return image
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    """A FileField that accepts several files at once (Django 5.2
+    has no built-in one). Cleans to a list; every file must pass
+    validate_photo_image, so one bad file refuses the whole batch
+    and nothing is ever half-added."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput())
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            files = [single_file_clean(item, initial) for item in data]
+        else:
+            files = [single_file_clean(data, initial)]
+        for image in files:
+            validate_photo_image(image)
+        return files
+
+
+class PhotoUploadForm(forms.Form):
+    """Owner photo upload: one file or several at once. The caption,
+    if given, applies to every photo in the batch."""
+
+    image = MultipleFileField(
+        label="Photos",
+        help_text="You can select several photos at once.",
+    )
+    caption = forms.CharField(
+        max_length=255,
+        required=False,
+        help_text="Optional — applied to every photo in this batch.",
+    )
