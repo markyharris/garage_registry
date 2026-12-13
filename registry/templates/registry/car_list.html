@@ -15,14 +15,12 @@
 </form>
 
 <form method="get" action="">
-  <label>View
-    <select name="per_page" onchange="this.form.submit()">
-      <option value="10"{% if per_page == "10" %} selected{% endif %}>10 per page</option>
-      <option value="50"{% if per_page == "50" %} selected{% endif %}>50 per page</option>
-      <option value="100"{% if per_page == "100" %} selected{% endif %}>100 per page</option>
-      <option value="all"{% if per_page == "all" %} selected{% endif %}>All</option>
-    </select>
-  </label>
+  <select name="per_page" aria-label="Cars per page" style="width:auto" onchange="this.form.submit()">
+    <option value="10"{% if per_page == "10" %} selected{% endif %}>10 per page</option>
+    <option value="50"{% if per_page == "50" %} selected{% endif %}>50 per page</option>
+    <option value="100"{% if per_page == "100" %} selected{% endif %}>100 per page</option>
+    <option value="all"{% if per_page == "all" %} selected{% endif %}>All</option>
+  </select>
   {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
   {% if sort %}<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}">{% endif %}
   <noscript><button type="submit">Apply</button></noscript>
