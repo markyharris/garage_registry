@@ -32,6 +32,11 @@ urlpatterns = [
         name="photo_upload",
     ),
     path(
+        "r/<slug:slug>/cars/<int:pk>/photos/<int:photo_pk>/delete/",
+        views.photo_delete,
+        name="photo_delete",
+    ),
+    path(
         "r/<slug:slug>/cars/<int:pk>/sold/",
         views.car_mark_sold,
         name="car_mark_sold",

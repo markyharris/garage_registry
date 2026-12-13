@@ -1150,7 +1150,8 @@ check("back link gate test data cleaned up",
 # Each registry has a Research page (header menu, between Summary and
 # Add a car) listing its ResearchLink rows — external links maintained
 # in the admin. The Fiat registry's first three were seeded by data
-# migration 0007. Links open in a new tab.
+# migration 0007 and a fourth (XWeb Forums) by 0009. Links open in a
+# new tab.
 research_href = "/r/fiat-x1-9/research/"
 SEED_LINKS = (
     ("Shipping Calculator — The Daily Vroom",
@@ -1159,10 +1160,12 @@ SEED_LINKS = (
      "https://goasksam.com/market-check"),
     ("Fiat X1/9 on Bring a Trailer",
      "https://bringatrailer.com/fiat/x19/"),
+    ("X1/9 Owners Forum — XWeb Forums",
+     "https://xwebforums.com/forum/index.php"),
 )
 fiat_links = list(fiat_reg.research_links.all())
-check("research: fiat registry has the 3 seeded links",
-      len(fiat_links) == 3, f"(got {len(fiat_links)})")
+check("research: fiat registry has the 4 seeded links",
+      len(fiat_links) == 4, f"(got {len(fiat_links)})")
 check("research: seeded links are in sort order with the exact URLs",
       [link.url for link in fiat_links] == [url for _, url in SEED_LINKS],
       f"(got {[link.url for link in fiat_links]})")
@@ -1220,7 +1223,7 @@ finally:
     empty_reg.delete()
 check("research test data cleaned up (pristine state restored)",
       Registry.objects.count() == 1
-      and ResearchLink.objects.count() == 3
+      and ResearchLink.objects.count() == 4
       and Car.objects.count() == 266
       and Photo.objects.count() == 84)
 

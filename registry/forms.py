@@ -12,6 +12,12 @@ from .models import Car, Photo
 # oversized file gets a friendly error instead of a dropped request.
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
+# A car can carry at most this many photos: enough to show a car
+# properly without turning its page into an album, and a guard on
+# the site's disk. Enforced in the upload view; owners can delete a
+# photo to make room for another.
+MAX_PHOTOS_PER_CAR = 10
+
 
 class SignupForm(UserCreationForm):
     """Public account registration. Email is required: it is also the

@@ -8,20 +8,33 @@
 
 <div class="card">
   <h2 style="margin-top:0">Photos</h2>
+  <p class="muted">A car can have up to {{ photo_limit }} photos, each
+  up to 5 MB (JPEG, PNG or GIF). The first photo is the one shown next
+  to the car in the list. You can delete a photo at any time to make
+  room for another. This car has {{ photo_count }} of
+  {{ photo_limit }}.</p>
   {% for photo in car.photos.all %}
-    <figure style="display:inline-block;margin:0 0.6rem 0.6rem 0">
+    <figure style="display:inline-block;margin:0 0.6rem 0.6rem 0;vertical-align:top">
       <img src="{{ photo.image.url }}" alt="Photo of {{ car.vin }}" style="max-width:180px;border:1px solid #ccc;border-radius:4px">
       {% if photo.caption %}<figcaption class="muted">{{ photo.caption }}</figcaption>{% endif %}
+      <form method="post" action="{% url 'registry:photo_delete' registry.slug car.pk photo.pk %}" style="margin-top:0.25rem">
+        {% csrf_token %}
+        <button type="submit" style="padding:0.15rem 0.5rem">Delete</button>
+      </form>
     </figure>
   {% empty %}
     <p class="muted">No photos yet.</p>
   {% endfor %}
+  {% if photo_count < photo_limit %}
   <form method="post" action="{% url 'registry:photo_upload' registry.slug car.pk %}" enctype="multipart/form-data">
     {% csrf_token %}
     <table>{{ photo_form.as_table }}</table>
     <button type="submit">Upload photo</button>
-    <span class="muted">JPEG, PNG or GIF, up to 5 MB.</span>
   </form>
+  {% else %}
+  <p class="muted">This car has all {{ photo_limit }} photos — delete
+  one above to add another.</p>
+  {% endif %}
 </div>
 
 <div class="card">

@@ -17,6 +17,7 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.http import require_POST
 
 from .forms import (
+    MAX_PHOTOS_PER_CAR,
     CarEditForm,
     CarSubmissionForm,
     ClaimForm,
@@ -24,7 +25,7 @@ from .forms import (
     PhotoUploadForm,
     SignupForm,
 )
-from .models import AccountProfile, Car, ClaimRequest, Flag, Registry
+from .models import AccountProfile, Car, ClaimRequest, Flag, Photo, Registry
 from .tokens import email_verification_token
 
 APPROVED = Car.ModerationStatus.APPROVED
@@ -654,6 +655,8 @@ def car_edit(request, slug, pk):
             "car": car,
             "form": form,
             "photo_form": PhotoUploadForm(),
+            "photo_limit": MAX_PHOTOS_PER_CAR,
+            "photo_count": car.photos.count(),
         },
     )
 
@@ -665,6 +668,13 @@ def photo_upload(request, slug, pk):
     car = get_object_or_404(Car, registry=registry, pk=pk)
     if not user_owns_car(request.user, car):
         raise PermissionDenied("You can only add photos to your own cars.")
+    if car.photos.count() >= MAX_PHOTOS_PER_CAR:
+        messages.error(
+            request,
+            f"This car already has {MAX_PHOTOS_PER_CAR} photos, the "
+            "most a car can have. Delete one to add another.",
+        )
+        return redirect("registry:car_edit", slug=slug, pk=pk)
     form = PhotoUploadForm(request.POST, request.FILES)
     if form.is_valid():
         photo = form.save(commit=False)
@@ -675,6 +685,20 @@ def photo_upload(request, slug, pk):
         for errors in form.errors.values():
             for error in errors:
                 messages.error(request, error)
+    return redirect("registry:car_edit", slug=slug, pk=pk)
+
+
+@login_required
+@require_POST
+def photo_delete(request, slug, pk, photo_pk):
+    registry = get_object_or_404(Registry, slug=slug)
+    car = get_object_or_404(Car, registry=registry, pk=pk)
+    if not user_owns_car(request.user, car):
+        raise PermissionDenied("You can only change your own cars' photos.")
+    photo = get_object_or_404(Photo, car=car, pk=photo_pk)
+    photo.image.delete(save=False)
+    photo.delete()
+    messages.success(request, "Photo deleted.")
     return redirect("registry:car_edit", slug=slug, pk=pk)
 
 
