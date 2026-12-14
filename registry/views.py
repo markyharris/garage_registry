@@ -492,11 +492,16 @@ def claim_car(request, slug, pk):
                 status=ClaimRequest.Status.APPROVED,
                 decided_at=timezone.now(),
             )
-            messages.success(
-                request,
+            claim_message = (
                 "This car is now on your account. You can update its "
-                "record from My cars.",
+                "record from My cars."
             )
+            if car.status in (Car.Status.SOLD, Car.Status.SOLD_ABROAD):
+                claim_message += (
+                    " Note: its status still shows as sold — when "
+                    "you're ready, update it from the car's edit page."
+                )
+            messages.success(request, claim_message)
             return redirect("registry:my_cars")
         form = ClaimForm(request.POST)
         note = form.cleaned_data["note"] if form.is_valid() else ""

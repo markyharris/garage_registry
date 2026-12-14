@@ -32,6 +32,14 @@
     </h2>
     <p class="muted">{{ car.registry.name }} · VIN {{ car.vin|default:"not recorded" }}
       · {% if car.claimed_by_id == user.pk %}Claimed by you{% else %}Submitted by you{% endif %}</p>
+    {% if car.claimed_by_id == user.pk %}
+      {% if car.status == "sold" or car.status == "sold_abroad" %}
+      <p><strong>New owner?</strong> This car's status still shows it as
+      sold. When you're ready, bring it up to date from
+      <a href="{% url 'registry:car_edit' car.registry.slug car.pk %}">the edit page</a>
+      — set Status to match the car today.</p>
+      {% endif %}
+    {% endif %}
     <p>
       <a href="{% url 'registry:car_edit' car.registry.slug car.pk %}">Edit record / add photos</a>
       {% if car.moderation_status == "approved" %}

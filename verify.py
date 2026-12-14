@@ -534,6 +534,25 @@ try:
     body = client.get(f"/r/fiat-x1-9/cars/{car_b.pk}/").content.decode()
     check("sold car still public, showing Sold", "Sold" in body)
 
+    # --- Sold car claimed by the next owner: status note -----------------
+    owner_client.post(f"/r/fiat-x1-9/cars/{car_b.pk}/claim/", {"note": ""})
+    car_b.refresh_from_db()
+    check("sold car can be claimed again",
+          car_b.claimed_by_id == owner_user.pk)
+    body = owner_client.get("/my-cars/").content.decode()
+    check("instant claim of a sold car flags the stale status",
+          "status still shows as sold" in body)
+    check("my cars shows the new-owner status note", "New owner?" in body)
+    car_b.status = "driving"
+    car_b.save(update_fields=["status"])
+    body = owner_client.get("/my-cars/").content.decode()
+    check("status note clears once the status is updated",
+          "New owner?" not in body)
+    owner_client.post(f"/r/fiat-x1-9/cars/{car_b.pk}/sold/", {})
+    car_b.refresh_from_db()
+    check("car re-sold for the sections below",
+          car_b.status == "sold" and car_b.claimed_by_id is None)
+
     # --- Queued claim: moderator approve / reject -------------------------
     outbox_before = len(mail.outbox)
     stranger_client.post(
