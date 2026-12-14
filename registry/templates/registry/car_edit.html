@@ -43,11 +43,28 @@
     <p class="muted">No photos yet.</p>
   {% endfor %}
   {% if photo_count < photo_limit %}
-  <form method="post" action="{% url 'registry:photo_upload' registry.slug car.pk %}" enctype="multipart/form-data">
+  <form id="photo-upload-form" method="post" action="{% url 'registry:photo_upload' registry.slug car.pk %}" enctype="multipart/form-data">
     {% csrf_token %}
+    <p><strong>Step 1:</strong> choose one or more photos below.
+    <strong>Step 2:</strong> press <strong>Upload photos</strong> —
+    choosing files doesn't add them until you do.</p>
     <table>{{ photo_form.as_table }}</table>
-    <button type="submit">Upload photo</button>
+    <button type="submit">Upload photos</button>
+    <span id="photo-chosen" class="muted"></span>
   </form>
+  <script>
+    (function () {
+      var form = document.getElementById("photo-upload-form");
+      if (!form) { return; }
+      var input = form.querySelector('input[type="file"]');
+      var note = document.getElementById("photo-chosen");
+      if (!input || !note) { return; }
+      input.addEventListener("change", function () {
+        var n = input.files ? input.files.length : 0;
+        note.textContent = n ? " " + n + (n === 1 ? " photo" : " photos") + " chosen — now press Upload photos." : "";
+      });
+    })();
+  </script>
   {% else %}
   <p class="muted">This car has all {{ photo_limit }} photos — delete
   one above to add another.</p>

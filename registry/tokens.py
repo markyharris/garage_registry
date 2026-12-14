@@ -13,8 +13,19 @@ class EmailVerificationTokenGenerator(PasswordResetTokenGenerator):
     def _make_hash_value(self, user, timestamp):
         profile = getattr(user, "profile", None)
         verified = profile.email_verified if profile is not None else False
+        # Deliberately NOT the stock recipe: it folds in last_login,
+        # which is right for a password-reset link (it should die
+        # once used) but wrong here. A verification link is minted at
+        # signup, and the sign-in that usually follows — often before
+        # the email is even opened — changes last_login and kills the
+        # link. Jim Decker hit exactly that on Dec 14, 2026: his
+        # first link reported itself expired, while the resend,
+        # minted after his sign-in, worked. Password changes still
+        # invalidate outstanding links, the timestamp still expires
+        # them, and the verified flag still makes a used link
+        # un-replayable.
         return (
-            f"{super()._make_hash_value(user, timestamp)}"
+            f"{user.pk}|{user.password}|{timestamp}"
             f"|{user.email}|{verified}"
         )
 

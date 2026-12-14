@@ -275,6 +275,7 @@ from registry.models import (  # noqa: E402
     Flag,
 )
 from registry.tokens import email_verification_token  # noqa: E402
+from django.utils import timezone  # noqa: E402
 
 # Capture mail in-process so moderator notifications can be checked.
 _dj_settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
@@ -384,6 +385,18 @@ try:
           queued.count() == 1)
 
     # --- Email verification ------------------------------------------
+    # The token recipe must not fold in last_login: the emailed link
+    # is minted at signup, and the sign-in that usually follows must
+    # not kill it. (Jim Decker's first link died this way, Dec 2026;
+    # the resend, minted after his sign-in, worked.)
+    probe_token = email_verification_token.make_token(owner_user)
+    original_login = owner_user.last_login
+    owner_user.last_login = timezone.now()
+    owner_user.save(update_fields=["last_login"])
+    check("verification token survives a sign-in before the click",
+          email_verification_token.check_token(owner_user, probe_token))
+    owner_user.last_login = original_login
+    owner_user.save(update_fields=["last_login"])
     r = Client().get(f"/accounts/verify-email/{urlsafe_base64_encode(force_bytes(owner_user.pk))}/bogus-token/")
     check("bogus verification link rejected",
           not AccountProfile.objects.get(user=owner_user).email_verified)
@@ -391,6 +404,9 @@ try:
     check("verification link redirects", r.status_code == 302)
     check("account verified after link",
           AccountProfile.objects.get(user=owner_user).email_verified)
+    owner_user = User.objects.get(pk=owner_user.pk)
+    check("verification token dies once the address is verified",
+          not email_verification_token.check_token(owner_user, probe_token))
 
     # --- Instant claim once verified (case-insensitive match) --------
     owner_client.post(f"/r/fiat-x1-9/cars/{car_a.pk}/claim/", {"note": ""})
@@ -453,6 +469,11 @@ try:
     check("refused edit changed nothing", car_a.city == "Zz Owner City")
     r = client.get(f"/r/fiat-x1-9/cars/{car_a.pk}/edit/")
     check("anonymous edit redirects to login", r.status_code == 302)
+    body = owner_client.get(
+        f"/r/fiat-x1-9/cars/{car_a.pk}/edit/").content.decode()
+    check("edit page spells out the two photo steps",
+          "Step 1" in body and "Step 2" in body
+          and "now press Upload photos" in body)
 
     # --- Photo uploads ---------------------------------------------------
     photos_before = Photo.objects.count()
