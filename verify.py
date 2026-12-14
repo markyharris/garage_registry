@@ -647,6 +647,47 @@ try:
     r = client.get(f"/r/fiat-x1-9/cars/{submitted.pk}/")
     check("approved car becomes public", r.status_code == 200)
 
+    # --- Soft VIN warning: advise, never block ------------------------------
+    def submit_and_read(vin):
+        outbox_before = len(mail.outbox)
+        stranger_client.post("/r/fiat-x1-9/add/", {
+            "vin": vin, "year": "1982", "owner_name": "Zz Vin",
+            "status": "unknown", "transmission": "unknown",
+        })
+        car = Car.objects.get(vin=vin)
+        created_cars.append(car)
+        body = stranger_client.get("/my-cars/").content.decode()
+        review_mail = next(
+            (m for m in mail.outbox[outbox_before:] if vin in m.body), None
+        )
+        return car, body, review_mail
+
+    # North American format with a flipped check digit (the known-good
+    # ...A1C... example computes; ...A0C... cannot).
+    car, body, review_mail = submit_and_read("ZFABS00A0C7146535")
+    check("bad check digit still submits",
+          car.moderation_status == "pending")
+    check("bad check digit warns the submitter",
+          "check digit doesn" in body)
+    check("bad check digit noted to moderators",
+          review_mail is not None and "VIN note" in review_mail.body)
+    # European format: position 9 is a fixed 0, no warning.
+    car, body, review_mail = submit_and_read("ZFA128AS000137301")
+    check("european-format VIN earns no warning",
+          "Note on the VIN" not in body
+          and review_mail is not None
+          and "VIN note" not in review_mail.body)
+    # Pre-1981 chassis number: prefix only, no warning.
+    car, body, review_mail = submit_and_read("128AS0999999")
+    check("128AS chassis number earns no warning",
+          "Note on the VIN" not in body)
+    # No known format at all: generic warning, still submitted.
+    car, body, review_mail = submit_and_read("ZZXYZ12345")
+    check("unknown format still submits",
+          car.moderation_status == "pending")
+    check("unknown format warns the submitter",
+          "match a known X1/9 number format" in body)
+
     # --- VIN duplicate guard ------------------------------------------------
     count_before = Car.objects.count()
     r = stranger_client.post("/r/fiat-x1-9/add/", {

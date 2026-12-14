@@ -574,6 +574,62 @@ def my_cars(request):
     )
 
 
+# ------------------------------------------------------------- VIN checks
+# Advisory only: these never block a submission. Legitimate oddballs
+# exist (grey-market cars, partial numbers from old records), so the
+# most a suspicious number earns is a note to the submitter and, for
+# cars headed to the moderation queue, to the moderators.
+
+_VIN_VALUES = {
+    **{str(d): d for d in range(10)},
+    "A": 1, "B": 2, "C": 3, "D": 4, "E": 5, "F": 6, "G": 7, "H": 8,
+    "J": 1, "K": 2, "L": 3, "M": 4, "N": 5, "P": 7, "R": 9, "S": 2,
+    "T": 3, "U": 4, "V": 5, "W": 6, "X": 7, "Y": 8, "Z": 9,
+}
+_VIN_WEIGHTS = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2]
+
+
+def _vin_check_digit_ok(vin):
+    total = sum(_VIN_VALUES[c] * w for c, w in zip(vin, _VIN_WEIGHTS))
+    remainder = total % 11
+    return vin[8] == ("X" if remainder == 10 else str(remainder))
+
+
+def x19_vin_warning(vin):
+    """Sanity-check an X1/9 VIN/chassis number. Returns a short note
+    when the number looks off, or None when it matches one of the
+    known X1/9 formats."""
+    v = (vin or "").strip().upper()
+    if not v:
+        return None
+    if any(c in v for c in "IOQ"):
+        return (
+            "it contains a letter that never appears in a real VIN "
+            "(I, O or Q) — a character may have been misread."
+        )
+    if v.startswith("128AS"):
+        # Pre-1981 chassis number: prefix plus serial, and no
+        # checksum exists to test it against.
+        return None
+    if len(v) == 17 and v.startswith(("ZFA128", "ZBB128")):
+        # European-style format: position 9 is a fixed 0 rather than
+        # a computed check digit, so there is nothing more to test.
+        return None
+    if len(v) == 17 and v.startswith(("ZFABS", "ZBBBS")):
+        if all(c in _VIN_VALUES for c in v):
+            if _vin_check_digit_ok(v):
+                return None
+            return (
+                "its check digit doesn't compute — position 9 of a "
+                "North American VIN is calculated from the other "
+                "digits, so one of them may have a typo."
+            )
+    return (
+        "it doesn't match a known X1/9 number format (128AS…, "
+        "ZFA128AS…, ZFABS… or ZBBBS…)."
+    )
+
+
 @login_required
 def car_add(request, slug):
     registry = get_object_or_404(Registry, slug=slug)
@@ -607,6 +663,22 @@ def car_add(request, slug):
                 else:
                     car.moderation_status = PENDING
                 car.save()
+                # Soft VIN check (X1/9 registry only): warn, never
+                # block — the submission stands either way.
+                vin_note = (
+                    x19_vin_warning(car.vin)
+                    if registry.model.strip().upper() == "X1/9"
+                    else None
+                )
+                if vin_note:
+                    messages.warning(
+                        request,
+                        "Note on the VIN you entered: "
+                        + vin_note
+                        + " The submission still went through — if "
+                        "the number needs correcting, you can fix "
+                        "it from the car's edit page.",
+                    )
                 if car.moderation_status == APPROVED:
                     messages.success(
                         request,
@@ -620,13 +692,20 @@ def car_add(request, slug):
                         "in the registry once a moderator approves "
                         "it; meanwhile it's listed under My cars.",
                     )
+                    review_body = (
+                        f"{request.user.username} submitted a "
+                        f"{car.year} {registry.make} {registry.model} "
+                        f"(VIN {car.vin or 'not recorded'})."
+                    )
+                    if vin_note:
+                        review_body += f"\n\nVIN note: {vin_note}"
+                    review_body += (
+                        "\n\nReview it in the moderation queue."
+                    )
                     _notify_moderators(
                         registry,
                         f"[{registry.name}] A new car needs review",
-                        f"{request.user.username} submitted a "
-                        f"{car.year} {registry.make} {registry.model} "
-                        f"(VIN {car.vin or 'not recorded'}).\n\n"
-                        "Review it in the moderation queue.",
+                        review_body,
                     )
                 return redirect("registry:my_cars")
     else:
