@@ -19,6 +19,11 @@ urlpatterns = [
     ),
     path("my-cars/", views.my_cars, name="my_cars"),
     path("moderation/", views.moderation, name="moderation"),
+    path(
+        "r/<slug:slug>/moderators/",
+        views.registry_moderators,
+        name="registry_moderators",
+    ),
     path("r/<slug:slug>/", views.car_list, name="car_list"),
     path("r/<slug:slug>/summary/", views.registry_summary, name="registry_summary"),
     path("r/<slug:slug>/research/", views.registry_research, name="registry_research"),

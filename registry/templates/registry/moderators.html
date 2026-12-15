@@ -1,0 +1,71 @@
+{% extends "registry/base.html" %}
+{% block title %}Moderators — {{ registry.name }}{% endblock %}
+{% block content %}
+<h1>{% include "registry/_registry_logo.html" %}Moderators — {{ registry.name }}</h1>
+<p class="muted">Moderators work this registry's
+<a href="{% url 'registry:moderation' %}">moderation queue</a>: claim
+requests that didn't approve themselves, new cars while auto-approve
+is off, and issue reports. Back to the
+<a href="{% url 'registry:car_list' registry.slug %}">car list</a>.</p>
+
+<h2>Current moderators</h2>
+<div class="card">
+  {% for mod in moderators %}
+    <p style="margin:0.4em 0">
+      <strong>{{ mod.username }}</strong>{% if mod.pk == user.pk %} (you){% endif %}
+      {% if mod.pk != user.pk %}
+      <form method="post" action="" style="display:inline">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="mod_remove">
+        <input type="hidden" name="user_id" value="{{ mod.pk }}">
+        <button type="submit">Remove</button>
+      </form>
+      {% endif %}
+    </p>
+  {% empty %}
+    <p class="muted" style="margin:0">No moderators appointed yet.</p>
+  {% endfor %}
+  <p class="muted" style="margin-bottom:0">Staff and admin accounts can
+  always moderate and aren't listed here. You can't remove yourself —
+  another moderator or the site admin has to do that.</p>
+</div>
+
+<h2>Add a moderator</h2>
+<div class="card">
+  {% if eligible %}
+  <p style="margin-top:0">Step 1: pick the person's account below.
+  Step 2: press Add moderator. They must already have an account on
+  the site — if they're not in the list, ask them to sign up first.
+  They'll be emailed that they're set up, with a summary of the
+  duties and how to work the queue.</p>
+  <form method="post" action="">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="mod_add">
+    <select name="user_id">
+      {% for candidate in eligible %}
+      <option value="{{ candidate.pk }}">{{ candidate.username }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Add moderator</button>
+  </form>
+  {% else %}
+  <p class="muted" style="margin:0">Every account on the site is
+  already a moderator of this registry. New people need to sign up
+  for an account first, then they can be added here.</p>
+  {% endif %}
+</div>
+
+<h2>What moderators do</h2>
+<div class="card">
+  <p style="margin-top:0">Only exceptions land in the queue — most of
+  the site runs itself:</p>
+  <p><strong>Claims</strong> that couldn't approve themselves (the
+  account's verified email didn't match the email on file for the
+  car). Read the note, open the car, then Approve claim or Reject.</p>
+  <p><strong>New cars</strong>, while auto-approve is off. Open the
+  car, check it's genuine, then Approve car or Reject.</p>
+  <p style="margin-bottom:0"><strong>Issue reports</strong> from
+  visitors. Fix the record if it's wrong, then Close the report.
+  Owner email addresses on file are private and are never shown.</p>
+</div>
+{% endblock %}

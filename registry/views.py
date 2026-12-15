@@ -1076,3 +1076,160 @@ def moderation(request):
             "flags": flags,
         },
     )
+
+
+def _send_moderator_welcome(request, registry, new_mod, added_by):
+    """Welcome email for a newly appointed registry moderator.
+
+    Mark asked for this (Dec 15, 2026) so a new moderator is told
+    they are set up, what the job is, and how to do it — without
+    anyone having to explain it by hand each time. Sent through the
+    same send_mail path as every other site email; fail_silently so
+    a mail hiccup never blocks the appointment itself.
+    """
+    queue_url = request.build_absolute_uri(reverse("registry:moderation"))
+    registry_url = request.build_absolute_uri(
+        reverse("registry:car_list", args=[registry.slug])
+    )
+    auto = "on" if registry.auto_approve_cars else "off"
+    body = (
+        f"Hi {new_mod.username},\n\n"
+        f"{added_by.username} has made you a moderator of the "
+        f"{registry.name} registry on Garage Registry. You are all "
+        "set up — there is nothing to install and no extra password. "
+        "Just sign in with your usual account and open the moderation "
+        "queue:\n\n"
+        f"{queue_url}\n\n"
+        "WHAT A MODERATOR DOES\n"
+        "Moderators look after the registry: they review the small "
+        "number of things that cannot approve themselves, and they "
+        "keep the records accurate and welcoming. In practice that "
+        "means checking the moderation queue now and then and "
+        "dealing with whatever is waiting there.\n\n"
+        "WHAT LANDS IN THE QUEUE\n"
+        "Only exceptions — most of the site runs itself:\n"
+        "- Claim requests that could not be approved automatically. "
+        "(A claim approves itself when the account's verified email "
+        "matches the email the registry has on file for the car; "
+        "the rest come to you.)\n"
+        "- New car submissions, but only while auto-approve is off "
+        f"for the registry. It is currently {auto} for "
+        f"{registry.name}.\n"
+        "- Issue reports: a visitor has flagged a car record as "
+        "wrong or needing a look.\n\n"
+        "HOW TO WORK THE QUEUE\n"
+        "1. Sign in, then open the moderation queue (the link above, "
+        "or Admin in the site menu).\n"
+        "2. Claims: read the claimant's note, open the car to look "
+        "it over, then press Approve claim or Reject. Approving "
+        "hands the car over to the claimant so they can edit it and "
+        "add photos.\n"
+        "3. New cars: open the car, check it is a genuine car with a "
+        "plausible VIN, then Approve car or Reject. Reject is for "
+        "spam, duplicates and test entries.\n"
+        "4. Issue reports: read the report, open the car and fix the "
+        "record if it is wrong (the car's edit page), then press "
+        "Close on the report.\n"
+        "5. Auto-approve: the toggle at the top of the queue turns "
+        "automatic publishing of new cars on or off for the "
+        "registry. Leave it as you found it unless the registry "
+        "owner asks you to change it.\n\n"
+        "GOOD TO KNOW\n"
+        "- You will get an email whenever something new lands in "
+        "the queue. No email means nothing is waiting.\n"
+        "- Owner email addresses the registry holds on file are "
+        "private. They are never shown on the site; please do not "
+        "try to look them up or pass them on.\n"
+        "- If a claim or a car looks doubtful, just leave it in the "
+        "queue and ask the registry owner. Leaving something waiting "
+        "does no harm; a wrong approval is harder to undo.\n\n"
+        f"The registry itself is here: {registry_url}\n\n"
+        "Thanks for helping look after it.\n"
+    )
+    send_mail(
+        f"You are now a moderator of the {registry.name} registry",
+        body,
+        None,
+        [new_mod.email],
+        fail_silently=True,
+    )
+
+
+@login_required
+def registry_moderators(request, slug):
+    """Manage a registry's moderator list from inside the site.
+
+    Built Dec 15, 2026 at Mark's request so appointing a moderator
+    no longer means a trip into the Django admin. Anyone who can
+    already moderate the registry can manage its list, with two
+    guardrails: you cannot remove yourself (ask another moderator
+    or the site admin), and appointments only go to existing,
+    active accounts. Appointing someone sends them the welcome
+    email (_send_moderator_welcome) with their duties and how to
+    work the queue.
+    """
+    registry = get_object_or_404(Registry, slug=slug)
+    if not user_can_moderate(request.user, registry):
+        raise PermissionDenied("You don't moderate this registry.")
+    User = get_user_model()
+
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        target = get_object_or_404(User, pk=request.POST.get("user_id"))
+        if action == "mod_add":
+            if not target.is_active:
+                messages.error(
+                    request, "That account is not active, so it "
+                    "cannot be made a moderator."
+                )
+            elif registry.moderators.filter(pk=target.pk).exists():
+                messages.warning(
+                    request,
+                    f"{target.username} is already a moderator of "
+                    f"{registry.name}.",
+                )
+            else:
+                registry.moderators.add(target)
+                if target.email:
+                    _send_moderator_welcome(
+                        request, registry, target, request.user
+                    )
+                messages.success(
+                    request,
+                    f"{target.username} is now a moderator of "
+                    f"{registry.name}"
+                    + (" and has been emailed their duties and "
+                       "instructions." if target.email else "."),
+                )
+        elif action == "mod_remove":
+            if target.pk == request.user.pk:
+                messages.error(
+                    request,
+                    "You cannot remove yourself — ask another "
+                    "moderator or the site admin to do it.",
+                )
+            elif registry.moderators.filter(pk=target.pk).exists():
+                registry.moderators.remove(target)
+                messages.success(
+                    request,
+                    f"{target.username} is no longer a moderator of "
+                    f"{registry.name}.",
+                )
+        return redirect("registry:registry_moderators", slug=slug)
+
+    moderators = list(registry.moderators.order_by("username"))
+    eligible = (
+        User.objects.filter(is_active=True, is_staff=False,
+                            is_superuser=False)
+        .exclude(pk__in=[u.pk for u in moderators])
+        .order_by("username")
+    )
+    return render(
+        request,
+        "registry/moderators.html",
+        {
+            "registry": registry,
+            "moderators": moderators,
+            "eligible": eligible,
+        },
+    )

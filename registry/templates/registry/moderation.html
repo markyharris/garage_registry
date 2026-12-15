@@ -17,9 +17,11 @@ issue reports. Everything else runs itself.</p>
       <input type="hidden" name="registry_id" value="{{ registry.pk }}">
       <button type="submit">{% if registry.auto_approve_cars %}Turn off{% else %}Turn on{% endif %}</button>
     </form>
-    <p class="muted" style="margin-bottom:0">When on, a new car submitted by a verified account
+    <p class="muted">When on, a new car submitted by a verified account
     is published immediately. When off, submissions wait here for approval.
     Either way, unverified accounts' submissions always wait.</p>
+    <p style="margin-bottom:0"><a href="{% url 'registry:registry_moderators' registry.slug %}">Manage moderators</a>
+    — see who can work this registry's queue, and add or remove them.</p>
   </div>
 {% endfor %}
 

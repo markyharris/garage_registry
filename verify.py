@@ -1705,6 +1705,90 @@ finally:
     if _had_cfg:
         _os2.replace(_cfg_bak, _cfg_path)
 
+# --- Moderator management page (Dec 15, 2026) -----------------------
+# Appointing a moderator from inside the site (no Django admin),
+# with a welcome email carrying the duties and the how-to. zzapp*
+# accounts are throwaway, cleaned up at the end of the block.
+from django.core import mail as _mail2  # noqa: E402
+
+_pw = "zzapp" + "-pw-2026"
+_fiat = Registry.objects.get(slug="fiat-x1-9")
+_boss = User.objects.create_user(
+    username="zzappboss", email="zzappboss@example.test",
+    password=_pw)
+_new = User.objects.create_user(
+    username="zzappnew", email="zzappnew@example.test",
+    password=_pw)
+_stranger = User.objects.create_user(
+    username="zzappstranger", email="zzappstranger@example.test",
+    password=_pw)
+_fiat.moderators.add(_boss)
+_boss_client = Client()
+_boss_client.login(username="zzappboss", password=_pw)
+_new_client = Client()
+_new_client.login(username="zzappnew", password=_pw)
+_stranger_client = Client()
+_stranger_client.login(username="zzappstranger", password=_pw)
+_mod_url = "/r/fiat-x1-9/moderators/"
+try:
+    r = Client().get(_mod_url)
+    check("moderators page: anonymous is sent to sign in",
+          r.status_code == 302)
+    r = _stranger_client.get(_mod_url)
+    check("moderators page: non-moderator gets 403",
+          r.status_code == 403)
+    r = _boss_client.get(_mod_url)
+    check("moderators page: moderator gets 200", r.status_code == 200)
+    check("moderators page lists current moderators",
+          "zzappboss" in r.content.decode())
+    check("moderators page offers eligible accounts",
+          "zzappnew" in r.content.decode())
+    check("moderators page explains the duties",
+          "What moderators do" in r.content.decode())
+    r = _boss_client.get("/moderation/")
+    check("moderation queue links the moderators page",
+          _mod_url in r.content.decode())
+    outbox_before = len(_mail2.outbox)
+    r = _boss_client.post(_mod_url, {"action": "mod_add",
+                                     "user_id": str(_new.pk)})
+    check("moderator add redirects", r.status_code == 302)
+    check("moderator add appoints the account",
+          _fiat.moderators.filter(pk=_new.pk).exists())
+    check("moderator add sends exactly one welcome email",
+          len(_mail2.outbox) == outbox_before + 1)
+    welcome = _mail2.outbox[-1]
+    check("welcome email goes to the new moderator",
+          welcome.to == ["zzappnew@example.test"])
+    check("welcome email says they are set up",
+          "now a moderator" in welcome.subject)
+    check("welcome email carries duties and instructions",
+          "WHAT A MODERATOR DOES" in welcome.body
+          and "HOW TO WORK THE QUEUE" in welcome.body
+          and "/moderation/" in welcome.body)
+    r = _new_client.get(_mod_url)
+    check("new moderator can open the moderators page",
+          r.status_code == 200)
+    outbox_before = len(_mail2.outbox)
+    r = _boss_client.post(_mod_url, {"action": "mod_add",
+                                     "user_id": str(_new.pk)})
+    check("re-adding a moderator sends no second email",
+          len(_mail2.outbox) == outbox_before)
+    r = _boss_client.post(_mod_url, {"action": "mod_remove",
+                                     "user_id": str(_boss.pk)},
+                          follow=True)
+    check("a moderator cannot remove themselves",
+          _fiat.moderators.filter(pk=_boss.pk).exists()
+          and "remove yourself" in r.content.decode())
+    r = _boss_client.post(_mod_url, {"action": "mod_remove",
+                                     "user_id": str(_new.pk)})
+    check("moderator remove works",
+          not _fiat.moderators.filter(pk=_new.pk).exists())
+finally:
+    _fiat.moderators.remove(_boss, _new)
+    User.objects.filter(username__startswith="zzapp").delete()
+check("moderator-management fixture cleaned up",
+      User.objects.filter(username__startswith="zzapp").count() == 0)
+
 print()
 if failures:
     print("FAILURES:", failures)

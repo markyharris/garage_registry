@@ -566,3 +566,31 @@ the Outside sites section.
   support it).
 - A contact-the-owner relay behind the `allow_contact` preference.
 - Migrating SQLite to PostgreSQL/MySQL if traffic ever justifies it.
+
+## Moderator management page (Dec 15, 2026)
+
+At Mark's request: moderators can now be appointed and removed
+from inside the site — no Django admin trip. Page:
+`/r/<slug>/moderators/` (view `registry_moderators`), linked as
+"Manage moderators" from each registry's settings card on the
+moderation queue page. Gate: `user_can_moderate` for that
+registry (named moderators, staff, superusers). The page lists
+current moderators with Remove buttons, and an Add form (Step 1:
+pick the account, Step 2: press Add moderator) whose dropdown
+holds active, non-staff accounts not already moderating — so
+private emails are never displayed, only usernames. Guardrails:
+you cannot remove yourself, inactive accounts cannot be
+appointed, re-adding an existing moderator just warns and sends
+nothing.
+
+Appointing someone sends them a welcome email
+(`_send_moderator_welcome`, same send_mail path as everything
+else): it confirms they are set up, summarises the duties (work
+the queue: unmatched claims, new cars while auto-approve is off,
+issue reports), gives step-by-step queue instructions, and covers
+the house rules — queue-event emails mean something is waiting,
+owner emails on file are private and never shown, and doubtful
+items are best left waiting for the owner. 17 checks in verify.py
+cover the gates (anon redirect, non-moderator 403), the listing,
+the queue-page link, the add + welcome-email contents, the
+no-second-email rule, self-removal refusal, and removal.
