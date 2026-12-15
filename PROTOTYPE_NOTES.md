@@ -604,3 +604,16 @@ optional `request`; when passed, it appends "Moderation queue:
 (claim review, new-car review, issue flag) pass their request, so
 every queue notification carries the link. Two checks in
 verify.py pin it (claim email, new-car email).
+
+## "Last changed" date now maintained (Dec 15, 2026)
+
+Mark Freeman freshened his entry and reported the Last Changed
+date didn't move. He was right: `Car.date_changed` is a legacy
+field carried over from the old registry, shown on the car page,
+and nothing in the new site ever wrote it. `Car.save()` now
+stamps it with the current date on every save (adding it to
+`update_fields` saves, which would otherwise skip it), so edits,
+claims, mark-sold and moderation actions all keep it honest.
+Legacy values stand until a car's first save here. Photo-only
+changes don't save the car, so they don't move the date. Four
+checks in verify.py pin the behaviour.

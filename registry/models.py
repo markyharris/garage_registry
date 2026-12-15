@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.db import models
+from django.utils import timezone
 
 
 class Registry(models.Model):
@@ -262,6 +263,25 @@ class Car(models.Model):
     def __str__(self):
         label = self.vin or f"car #{self.pk}"
         return f"{self.year} {label}".strip()
+
+    def save(self, *args, **kwargs):
+        """Keep the legacy `date_changed` honest.
+
+        The field arrived with the old registry's data and the car
+        page shows it as "Last changed", but nothing in the new site
+        ever updated it — Mark Freeman spotted that on Dec 15, 2026,
+        after freshening his own entry and watching the old date
+        survive his edit. From now on every save stamps it with
+        today's date, and it is added to update_fields saves, which
+        would otherwise skip it. A legacy value survives until the
+        car's first save in the new system — which is the truth:
+        that save is when the record last changed here.
+        """
+        self.date_changed = timezone.localdate()
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"date_changed"}
+        super().save(*args, **kwargs)
 
 
 class Photo(models.Model):

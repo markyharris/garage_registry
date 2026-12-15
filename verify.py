@@ -1797,6 +1797,34 @@ finally:
 check("moderator-management fixture cleaned up",
       User.objects.filter(username__startswith="zzapp").count() == 0)
 
+# --- date_changed maintenance (Dec 15, 2026) -------------------------
+# The legacy "Last changed" date is stamped on every Car save now
+# (Mark Freeman reported it never moved after an edit). A throwaway
+# car stands in for a legacy record; update() plants the old date
+# because it bypasses save(), the way the import did.
+from django.utils import timezone as _tz2  # noqa: E402
+
+_dc = Car.objects.create(
+    registry=_fiat, vin="ZZDATE000000001", year="1980",
+    moderation_status=Car.ModerationStatus.APPROVED)
+try:
+    Car.objects.filter(pk=_dc.pk).update(date_changed="2001-01-01")
+    _dc.refresh_from_db()
+    check("legacy date_changed survives until the first new save",
+          str(_dc.date_changed) == "2001-01-01")
+    _dc.history = "zz date test"
+    _dc.save(update_fields=["history"])
+    _dc.refresh_from_db()
+    check("an update_fields save stamps date_changed with today",
+          _dc.date_changed == _tz2.localdate())
+    r = Client().get(f"/r/fiat-x1-9/cars/{_dc.pk}/")
+    check("car page shows the Last changed label",
+          r.status_code == 200 and "Last changed" in r.content.decode())
+finally:
+    _dc.delete()
+check("date-changed fixture cleaned up",
+      not Car.objects.filter(vin="ZZDATE000000001").exists())
+
 print()
 if failures:
     print("FAILURES:", failures)
