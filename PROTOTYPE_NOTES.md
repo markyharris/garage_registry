@@ -594,3 +594,13 @@ items are best left waiting for the owner. 17 checks in verify.py
 cover the gates (anon redirect, non-moderator 403), the listing,
 the queue-page link, the add + welcome-email contents, the
 no-second-email rule, self-removal refusal, and removal.
+
+## Queue notification emails link the queue (Dec 15, 2026)
+
+Mark received a claim notification and asked that the emails link
+to where the work is done. `_notify_moderators` now takes an
+optional `request`; when passed, it appends "Moderation queue:
+<absolute URL>" to the body before sending. All three call sites
+(claim review, new-car review, issue flag) pass their request, so
+every queue notification carries the link. Two checks in
+verify.py pin it (claim email, new-car email).

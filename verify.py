@@ -588,6 +588,10 @@ try:
     check("moderators notified by email of the queued claim",
           any("zzmod@example.test" in msg.to
               for msg in mail.outbox[outbox_before:]))
+    check("claim notification email links the moderation queue",
+          any("Moderation queue:" in msg.body
+              and "/moderation/" in msg.body
+              for msg in mail.outbox[outbox_before:]))
     r = mod_client.get("/moderation/")
     check("moderation queue 200 for moderator", r.status_code == 200)
     scan_bodies["moderation queue (claim pending)"] = r.content.decode()
@@ -692,6 +696,10 @@ try:
           "check digit doesn" in body)
     check("bad check digit noted to moderators",
           review_mail is not None and "VIN note" in review_mail.body)
+    check("car review email links the moderation queue",
+          review_mail is not None
+          and "Moderation queue:" in review_mail.body
+          and "/moderation/" in review_mail.body)
     # European format: position 9 is a fixed 0, no warning.
     car, body, review_mail = submit_and_read("ZFA128AS000137301")
     check("european-format VIN earns no warning",

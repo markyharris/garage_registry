@@ -99,16 +99,28 @@ def _send_verification_email(request, user):
     )
 
 
-def _notify_moderators(registry, subject, body):
+def _notify_moderators(registry, subject, body, request=None):
     """Email a registry's moderators that something needs their eyes.
 
     Only queue events notify — claims that need review, pending
     submissions (when auto-approve is off), and issue flags. Instant
     claims and auto-approved cars never generate mail: moderation is
     exception-only. The body never includes any private owner email.
+
+    When the caller passes its request, the moderation queue's URL
+    is appended to the body — Mark asked for that on Dec 15, 2026,
+    after a claim email arrived with no link to where the work is
+    done. Every queue notification goes through here, so one
+    append covers claims, cars and flags alike.
     """
     recipients = [u.email for u in registry.moderators.all() if u.email]
     if recipients:
+        if request is not None:
+            body += (
+                "\n\nModeration queue: "
+                + request.build_absolute_uri(
+                    reverse("registry:moderation"))
+            )
         send_mail(subject, body, None, recipients, fail_silently=True)
 
 
@@ -583,6 +595,7 @@ def claim_car(request, slug, pk):
                 f"{car.year} {registry.make} {registry.model} "
                 f"(VIN {car.vin or 'not recorded'}).\n\n"
                 "Review it in the moderation queue.",
+                request=request,
             )
             messages.success(
                 request,
@@ -767,6 +780,7 @@ def car_add(request, slug):
                         registry,
                         f"[{registry.name}] A new car needs review",
                         review_body,
+                        request=request,
                     )
                 return redirect("registry:my_cars")
     else:
@@ -958,6 +972,7 @@ def flag_car(request, slug, pk):
                 f"the {car.year} {registry.make} {registry.model} "
                 f"(VIN {car.vin or 'not recorded'}).\n\n"
                 "See it in the moderation queue.",
+                request=request,
             )
             messages.success(
                 request,
