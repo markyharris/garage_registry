@@ -549,6 +549,13 @@ consulted — the page says that plainly instead of inventing one.
 page's key facts and source citations, the live registry count,
 and the non-X1/9 404.
 
+The Research page itself now labels its two sections, at Mark's
+request (Dec 14, 2026): **From this registry** (the registry's
+own pages and tools — currently the X1/9 facts page and VIN
+decoder) and **Outside sites** (the admin-maintained
+ResearchLinks). Registries with no tools of their own show only
+the Outside sites section.
+
 ## Still deliberately left undone
 
 - Deployment and hosting (PythonAnywhere or similar), a real domain,

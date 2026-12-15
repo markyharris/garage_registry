@@ -1620,6 +1620,9 @@ check("decoder: junk number reported plainly",
 r = client.get("/r/fiat-x1-9/research/")
 check("research page links the facts page",
       "/r/fiat-x1-9/research/x19-facts/" in r.content.decode())
+check("research page labels its two sections",
+      "From this registry" in r.content.decode()
+      and "Outside sites" in r.content.decode())
 r = client.get("/r/fiat-x1-9/research/x19-facts/")
 body = r.content.decode()
 check("facts page 200", r.status_code == 200)
@@ -1649,6 +1652,9 @@ check("research page of another registry has no decoder link",
       "vin-decoder" not in r.content.decode())
 check("research page of another registry has no facts link",
       "x19-facts" not in r.content.decode())
+check("research page of another registry labels outside sites only",
+      "Outside sites" in r.content.decode()
+      and "From this registry" not in r.content.decode())
 zz_registry.delete()
 check("decoder test data cleaned up",
       Car.objects.count() == 266 and Photo.objects.count() == 84)

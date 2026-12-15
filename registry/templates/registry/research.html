@@ -3,10 +3,11 @@
 {% block content %}
 <p><a href="{% url 'registry:car_list' registry.slug %}">&larr; Back to the car list</a></p>
 <h1>{% include "registry/_registry_logo.html" %}{{ registry.name }} — Research</h1>
-<p class="muted">Outside resources for researching these cars — market values,
-shipping costs, auction results and the like. Links open in a new tab.</p>
+<p class="muted">Research material for researching these cars: pages and tools
+from this registry itself, and outside sites we recommend.</p>
 
 {% if registry.model == "X1/9" %}
+<h2>From this registry</h2>
 <div class="card">
   <p>
     <a href="{% url 'registry:x19_facts' registry.slug %}">X1/9 facts &amp; history</a><br>
@@ -25,6 +26,9 @@ shipping costs, auction results and the like. Links open in a new tab.</p>
 </div>
 {% endif %}
 
+<h2>Outside sites</h2>
+<p class="muted">Market values, shipping costs, auction results and the like.
+Links open in a new tab.</p>
 {% if links %}
 <div class="card">
   {% for link in links %}
