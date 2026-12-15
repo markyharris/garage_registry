@@ -27,6 +27,7 @@ from .forms import (
 )
 from .models import AccountProfile, Car, ClaimRequest, Flag, Photo, Registry
 from .tokens import email_verification_token
+from .vin_decoder import decode_x19_vin
 
 APPROVED = Car.ModerationStatus.APPROVED
 PENDING = Car.ModerationStatus.PENDING
@@ -377,6 +378,32 @@ def registry_research(request, slug):
             "registry": registry,
             "links": registry.research_links.all(),
         },
+    )
+
+
+def vin_decoder(request, slug):
+    """Public X1/9 VIN decoder, linked from the Research page.
+    X1/9 only — the formats decoded are that model's, so other
+    registries 404. Decoding is advisory: it explains the number
+    and flags what looks off, and when the number belongs to a car
+    in this registry it links to that car's page."""
+    registry = get_object_or_404(Registry, slug=slug)
+    if registry.model.strip().upper() != "X1/9":
+        raise Http404
+    raw = request.GET.get("vin", "")
+    result = match = None
+    if raw.strip():
+        result = decode_x19_vin(raw)
+        cleaned = result["cleaned"]
+        match = (
+            registry.cars.filter(moderation_status=APPROVED)
+            .filter(Q(vin__iexact=raw.strip()) | Q(vin__iexact=cleaned))
+            .first()
+        )
+    return render(
+        request,
+        "registry/vin_decoder.html",
+        {"registry": registry, "vin": raw, "result": result, "match": match},
     )
 
 

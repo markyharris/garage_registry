@@ -492,6 +492,42 @@ pristine 266-car / 84-photo state. (The phase 1 display-preference
 fixture now uses transmission "manual" and expects the "Manual"
 label, following the new choice set.)
 
+## VIN decoder (Research page tool)
+
+Added Dec 14, 2026, at Mark's request. Each X1/9 Research page
+carries a card linking to a **VIN decoder** at
+`/r/<slug>/research/vin-decoder/` (other registries get neither
+the card nor the page — the view 404s when the registry's model
+is not X1/9). A visitor types a VIN or chassis number and gets a
+field-by-field breakdown: maker (ZFA Fiat / ZBB Bertone), model
+code (BS on North American VINs, 128AS on European ones and the
+pre-1981 chassis numbers), the check digit at position 9 of a
+North American VIN (verified against the standard calculation,
+with the expected value named when it fails), the model year
+from position 10's letter, the plant code, and the serial.
+
+The decoding lives in `registry/vin_decoder.py` — pure
+functions, no database access; the view adds one database touch:
+when the decoded number matches an approved car in the registry
+(case-insensitive), the result links to that car's page.
+
+Two honesty rules are built in. European-format numbers have
+**no check digit and no year code** (position 9 is a fixed 0),
+and the decoder says so rather than running a meaningless check.
+And where a format carries no year (European and pre-1981), the
+year is **estimated from the serial** using ranges derived from
+the registry's own 192 cleanly-recorded cars (Dec 14, 2026;
+adjacent years overlap, so an estimate can span two or three
+years) — the page labels it an estimate from registry records,
+not factory data. A North American car whose serial points away
+from its year letter earns a caution note that one of the two
+may have been recorded wrong.
+
+19 further checks in verify.py cover the Research-page link,
+each family's decode (including a bad check digit and a letter
+sitting in the check position), the serial year estimates, the
+registry-car link, junk input, and the non-X1/9 404.
+
 ## Still deliberately left undone
 
 - Deployment and hosting (PythonAnywhere or similar), a real domain,

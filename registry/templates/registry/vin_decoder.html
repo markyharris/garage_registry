@@ -1,0 +1,65 @@
+{% extends "registry/base.html" %}
+{% block title %}{{ registry.name }} — VIN decoder{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:registry_research' registry.slug %}">&larr; Back to Research</a></p>
+<h1>{% include "registry/_registry_logo.html" %}{{ registry.name }} — VIN decoder</h1>
+<p class="muted">Type a VIN or chassis number and the decoder explains it field by
+field: the maker, the model code, the check digit on North American cars, the
+model year where the number carries one, and a year estimate from the serial
+number where it does not. The estimate comes from the serial ranges of the cars
+in this registry, so treat it as a guide, not a factory record.</p>
+
+<div class="card">
+  <form method="get">
+    <p>
+      <label for="vin-input">VIN / chassis number</label><br>
+      <input id="vin-input" type="text" name="vin" value="{{ vin }}" size="28"
+             placeholder="e.g. ZBBBS00A5H7161837" autocomplete="off">
+      <button type="submit">Decode</button>
+    </p>
+  </form>
+</div>
+
+{% if result %}
+<div class="card">
+  <h2 style="margin-top:0">{{ result.cleaned }}</h2>
+  <p><strong>{{ result.label }}</strong></p>
+  {% if result.rows %}
+  <table>
+    <thead>
+      <tr><th>Positions</th><th>Characters</th><th>What it means</th></tr>
+    </thead>
+    <tbody>
+    {% for row in result.rows %}
+      <tr><td>{{ row.0 }}</td><td>{{ row.1 }}</td><td>{{ row.2 }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if result.notes %}
+  <ul>
+    {% for note in result.notes %}
+    <li>{{ note }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if match %}
+  <p><a href="{% url 'registry:car_detail' registry.slug match.pk %}">This car is in the registry — see its page &rarr;</a></p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">The three X1/9 number formats</h2>
+  <p><strong>Pre-1981 chassis numbers</strong> start with 128AS, followed by the
+  serial number. They carry no check digit and no year code.</p>
+  <p><strong>European-format VINs</strong> (ZFA128AS… or ZBB128AS…, 17 characters)
+  keep the 128AS code in the middle. Position 9 is a fixed 0 rather than a check
+  digit, and there is no year code — the year is estimated from the serial.</p>
+  <p><strong>North American VINs</strong> (ZFABS… or ZBBBS…, 17 characters) use
+  the BS model code, carry a real check digit at position 9, and encode the
+  model year at position 10.</p>
+  <p class="muted">In all three, ZFA means the car was built by Fiat and ZBB that
+  it was built by Bertone, which took over X1/9 production in the early 1980s.</p>
+</div>
+{% endblock %}

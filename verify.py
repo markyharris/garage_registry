@@ -1561,6 +1561,73 @@ check("dropdowns test data cleaned up (pristine state restored)",
       and not User.objects.filter(username="zzdrop").exists()
       and Car.objects.get(pk=na_car.pk).registered == "Not Applicable")
 
+# --------------------------------------------- VIN decoder (Research tool)
+# Public page, X1/9 only: explains a VIN field by field, verifies the
+# North American check digit, estimates a year from the serial for
+# the formats that carry no year code, and links to the car's own
+# page when the number is in the registry.
+r = client.get("/r/fiat-x1-9/research/")
+check("research page links the VIN decoder",
+      "/r/fiat-x1-9/research/vin-decoder/" in r.content.decode())
+r = client.get("/r/fiat-x1-9/research/vin-decoder/")
+body = r.content.decode()
+check("decoder page 200 with no input", r.status_code == 200)
+check("decoder page explains the three formats",
+      "The three X1/9 number formats" in body)
+
+r = client.get("/r/fiat-x1-9/research/vin-decoder/",
+               {"vin": "ZBBBS00A5H7161837"})
+body = r.content.decode()
+check("decoder: US VIN family named", "North American VIN" in body)
+check("decoder: US VIN maker decoded", "Bertone" in body)
+check("decoder: US VIN year decoded", "stands for 1987" in body)
+check("decoder: US VIN check digit verified",
+      "Check digit: correct" in body)
+check("decoder: registry car is linked",
+      "This car is in the registry" in body)
+
+r = client.get("/r/fiat-x1-9/research/vin-decoder/",
+               {"vin": "ZFABS00A0C7146535"})
+check("decoder: bad check digit called out",
+      "Check digit: does not compute" in r.content.decode())
+
+r = client.get("/r/fiat-x1-9/research/vin-decoder/",
+               {"vin": "ZFABS00APB8142113"})
+check("decoder: letter at check position called out",
+      "can never be a check digit" in r.content.decode())
+
+r = client.get("/r/fiat-x1-9/research/vin-decoder/",
+               {"vin": "ZFA128AS000131455"})
+body = r.content.decode()
+check("decoder: european family named", "European-format VIN" in body)
+check("decoder: european fixed 0 explained",
+      "no check" in body and "fixed 0" in body)
+check("decoder: european year estimated from serial",
+      "Year estimate" in body and "1980" in body)
+
+r = client.get("/r/fiat-x1-9/research/vin-decoder/",
+               {"vin": "128AS0144259"})
+body = r.content.decode()
+check("decoder: pre-1981 family named",
+      "Pre-1981 chassis number" in body)
+check("decoder: pre-1981 year estimated from serial",
+      "Year estimate" in body and "1982" in body)
+
+r = client.get("/r/fiat-x1-9/research/vin-decoder/", {"vin": "PENDING"})
+check("decoder: junk number reported plainly",
+      "Not a recognized X1/9 number format" in r.content.decode())
+
+zz_registry = Registry.objects.create(
+    name="Zz Other", slug="zz-other", make="Zz", model="Other")
+r = client.get("/r/zz-other/research/vin-decoder/")
+check("decoder: non-X1/9 registry 404s", r.status_code == 404)
+r = client.get("/r/zz-other/research/")
+check("research page of another registry has no decoder link",
+      "vin-decoder" not in r.content.decode())
+zz_registry.delete()
+check("decoder test data cleaned up",
+      Car.objects.count() == 266 and Photo.objects.count() == 84)
+
 # --------------------------------------------- Production email wiring
 # config.production sends through Gmail SMTP only when a complete
 # email_config.txt sits in the project root; otherwise it keeps the
