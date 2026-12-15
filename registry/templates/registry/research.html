@@ -9,6 +9,13 @@ shipping costs, auction results and the like. Links open in a new tab.</p>
 {% if registry.model == "X1/9" %}
 <div class="card">
   <p>
+    <a href="{% url 'registry:x19_facts' registry.slug %}">X1/9 facts &amp; history</a><br>
+    <span class="muted">Our own page, not an outside link: the production figures
+    (and why no two sources agree on them), Gandini and the Runabout concept,
+    the Grugliasco and Lingotto factories, the racing cars, and how many cars
+    this registry holds by year. Every fact carries its source.</span>
+  </p>
+  <p>
     <a href="{% url 'registry:vin_decoder' registry.slug %}">X1/9 VIN decoder</a><br>
     <span class="muted">Our own tool, not an outside link: type a VIN or chassis
     number and see what each part of it means — maker, model code, check digit,

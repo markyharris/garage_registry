@@ -1617,13 +1617,38 @@ r = client.get("/r/fiat-x1-9/research/vin-decoder/", {"vin": "PENDING"})
 check("decoder: junk number reported plainly",
       "Not a recognized X1/9 number format" in r.content.decode())
 
+r = client.get("/r/fiat-x1-9/research/")
+check("research page links the facts page",
+      "/r/fiat-x1-9/research/x19-facts/" in r.content.decode())
+r = client.get("/r/fiat-x1-9/research/x19-facts/")
+body = r.content.decode()
+check("facts page 200", r.status_code == 200)
+check("facts page names the designer", "Marcello Gandini" in body)
+check("facts page names the factories",
+      "Grugliasco" in body and "Lingotto" in body)
+check("facts page gives the era production split",
+      "140,500" in body and "19,500" in body)
+check("facts page gives the engine production split",
+      "102,599" in body and "53,860" in body)
+check("facts page covers the racing cars",
+      "Prototipo" in body and "Icsunonove" in body)
+check("facts page cites its sources",
+      "Sources" in body and "en.wikipedia.org/wiki/Fiat_X1/9" in body
+      and "hemmings.com" in body)
+check("facts page counts the registry by year",
+      "In this registry" in body and "266" in body)
+
 zz_registry = Registry.objects.create(
     name="Zz Other", slug="zz-other", make="Zz", model="Other")
 r = client.get("/r/zz-other/research/vin-decoder/")
 check("decoder: non-X1/9 registry 404s", r.status_code == 404)
+r = client.get("/r/zz-other/research/x19-facts/")
+check("facts page: non-X1/9 registry 404s", r.status_code == 404)
 r = client.get("/r/zz-other/research/")
 check("research page of another registry has no decoder link",
       "vin-decoder" not in r.content.decode())
+check("research page of another registry has no facts link",
+      "x19-facts" not in r.content.decode())
 zz_registry.delete()
 check("decoder test data cleaned up",
       Car.objects.count() == 266 and Photo.objects.count() == 84)

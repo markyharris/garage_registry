@@ -407,6 +407,40 @@ def vin_decoder(request, slug):
     )
 
 
+def x19_facts(request, slug):
+    """Public X1/9 facts & history page, linked from the Research
+    page. X1/9 only, like the VIN decoder. The historical content
+    is curated in the template with its sources named; the one
+    live part is the "in this registry" section, counted here
+    from the registry's approved cars by recorded year."""
+    registry = get_object_or_404(Registry, slug=slug)
+    if registry.model.strip().upper() != "X1/9":
+        raise Http404
+    years = {}
+    unknown = 0
+    total = 0
+    for text in registry.cars.filter(
+        moderation_status=APPROVED
+    ).values_list("year", flat=True):
+        total += 1
+        digits = "".join(c for c in (text or "") if c.isdigit())
+        year = int(digits[:4]) if len(digits) >= 4 else None
+        if year and 1960 <= year <= 2030:
+            years[year] = years.get(year, 0) + 1
+        else:
+            unknown += 1
+    return render(
+        request,
+        "registry/x19_facts.html",
+        {
+            "registry": registry,
+            "total": total,
+            "year_rows": sorted(years.items()),
+            "unknown_years": unknown,
+        },
+    )
+
+
 # ---------------------------------------------------------------- accounts
 
 def signup(request):

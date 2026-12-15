@@ -528,6 +528,27 @@ each family's decode (including a bad check digit and a letter
 sitting in the check position), the serial year estimates, the
 registry-car link, junk input, and the non-X1/9 404.
 
+## X1/9 facts & history page
+
+Added Dec 14, 2026, at Mark's request, with his condition that
+every fact cite its source. A second X1/9-only Research item at
+`/r/<slug>/research/x19-facts/`: at-a-glance facts table (with a
+Source column), the story as a year-by-year narrative, a
+production-figures section that shows the published totals side
+by side *and their disagreement* (~140,500 Fiat + ~19,500
+Bertone per Phil Ward's collector's guide via Wikipedia;
+102,599 1300s + 53,860 1500s per Hemmings; ~150,000 per Fiat
+Heritage), racing cars and Bertone prototypes, and a Sources
+section linking the five publications used. Content is curated
+in the template; the only live data is an "In this registry"
+table counted by the view from approved cars by recorded year.
+No factory year-by-year production table exists in the sources
+consulted — the page says that plainly instead of inventing one.
+
+12 further checks in verify.py cover the Research link, the
+page's key facts and source citations, the live registry count,
+and the non-X1/9 404.
+
 ## Still deliberately left undone
 
 - Deployment and hosting (PythonAnywhere or similar), a real domain,

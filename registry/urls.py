@@ -23,6 +23,7 @@ urlpatterns = [
     path("r/<slug:slug>/summary/", views.registry_summary, name="registry_summary"),
     path("r/<slug:slug>/research/", views.registry_research, name="registry_research"),
     path("r/<slug:slug>/research/vin-decoder/", views.vin_decoder, name="vin_decoder"),
+    path("r/<slug:slug>/research/x19-facts/", views.x19_facts, name="x19_facts"),
     path("r/<slug:slug>/add/", views.car_add, name="car_add"),
     path("r/<slug:slug>/cars/<int:pk>/", views.car_detail, name="car_detail"),
     path("r/<slug:slug>/cars/<int:pk>/claim/", views.claim_car, name="claim_car"),

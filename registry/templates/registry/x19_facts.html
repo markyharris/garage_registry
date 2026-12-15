@@ -1,0 +1,148 @@
+{% extends "registry/base.html" %}
+{% block title %}{{ registry.name }} — Facts &amp; history{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:registry_research' registry.slug %}">&larr; Back to Research</a></p>
+<h1>{% include "registry/_registry_logo.html" %}{{ registry.name }} — Facts &amp; history</h1>
+<p class="muted">The X1/9 story in one page: the figures, the people, the factories
+and the odd tales. Every fact carries its source, and the full source list is at
+the bottom — where sources disagree (they do, on production totals especially),
+the page says so rather than picking a winner.</p>
+
+<div class="card">
+  <h2 style="margin-top:0">At a glance</h2>
+  <table>
+    <thead>
+      <tr><th>Fact</th><th>Detail</th><th>Source</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Production years</td><td>1972–1989 — badged as a Fiat to 1982, then as a Bertone</td><td>Wikipedia</td></tr>
+      <tr><td>Total built</td><td>About 160,000 — roughly 140,500 by Fiat and 19,500 by Bertone (see the production section below for the other figures in print)</td><td>Wikipedia, citing Phil Ward's collector's guide</td></tr>
+      <tr><td>Designer</td><td>Marcello Gandini, chief designer at Bertone — the man behind the Lamborghini Miura and Countach</td><td>Wikipedia</td></tr>
+      <tr><td>Engine designer</td><td>Aurelio Lampredi, the former Ferrari engine designer then at Fiat</td><td>Wikipedia</td></tr>
+      <tr><td>Started as</td><td>The 1969 Autobianchi A112 Runabout concept car</td><td>Wikipedia</td></tr>
+      <tr><td>Where built</td><td>Bodies at the Bertone factory in Grugliasco, Turin; final assembly at Fiat's Lingotto factory until 1982, then complete production at Bertone. Cars were also assembled at Rosslyn, South Africa</td><td>Wikipedia</td></tr>
+      <tr><td>Layout</td><td>Transverse mid-engine, rear-wheel drive — the Fiat 128's front-drive powertrain moved behind the seats. Removable targa top that stows in the front trunk, with a second trunk at the rear</td><td>Wikipedia</td></tr>
+      <tr><td>Engines</td><td>1,290 cc with a 4-speed (1972–78), then 1,498 cc with a 5-speed (1978–89); US cars gained Bosch fuel injection in 1980–81</td><td>Wikipedia</td></tr>
+      <tr><td>The name</td><td>Not a model name at all — a Fiat prototype code. X1 was the passenger-car series and this was its ninth project. In Italian it is pronounced "Icsunonove"</td><td>Wikipedia</td></tr>
+      <tr><td>Replaced</td><td>The Fiat 850 Spider (also a Bertone design)</td><td>Wikipedia</td></tr>
+      <tr><td>Biggest market</td><td>The United States — about two-thirds of all production; US sales peaked at roughly 15,000 cars in each of 1974 and 1975</td><td>Wikipedia; Driven to Write</td></tr>
+      <tr><td>US prices</td><td>$4,167 for a 1974 car; $12,690 by 1988</td><td>Wikipedia</td></tr>
+      <tr><td>Claim to fame</td><td>The first mid-engined sports car designed for volume production, and the first Fiat designed from the start to meet US safety regulations</td><td>Wikipedia, citing The Motor and Road &amp; Track</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">The story</h2>
+  <p><strong>1969</strong> — Bertone shows the Autobianchi A112 Runabout at the
+  Turin Motor Show: a wedge-shaped, boat-inspired concept by the young Marcello
+  Gandini, powered by the new Fiat 128 engine. (Source: Wikipedia)</p>
+  <p><strong>1971</strong> — As the story is told, Fiat boss Gianni Agnelli
+  visits Bertone's Grugliasco plant, spots the little targa prototype in a
+  corner, and sees in it the successor to the 850 Spider. Fiat adopts the
+  project. (Source: Carrozzieri Italiani)</p>
+  <p><strong>1972</strong> — The production car keeps its prototype code as its
+  name: X1/9. Its launch is deliberately held back until after the November
+  Turin Motor Show so it will not upstage the new Fiat 126 city car; the press
+  gets its first drives at the end of November on Sicily's Madonie roads, home
+  of the Targa Florio. (Source: Wikipedia)</p>
+  <p><strong>1974</strong> — US sales begin, with cars close to the European
+  specification. The bigger "ladder" bumpers arrive for 1975 as US rules bite,
+  and power dips as emissions equipment is added. (Source: Wikipedia)</p>
+  <p><strong>1979</strong> — The Series II: the 1,498 cc engine and 5-speed
+  gearbox from the Fiat Ritmo replace the 1300 and 4-speed, with taller engine
+  covers and new bumpers. Fuel injection follows for US cars during 1980–81.
+  (Source: Wikipedia)</p>
+  <p><strong>1982</strong> — Fiat leaves the US market and hands X1/9 marketing
+  to Malcolm Bricklin's International Automobile Importers, while Bertone takes
+  over complete production. From 1983 the car is sold as the Bertone X1/9, with
+  revised footwells that finally give tall drivers room. (Source: Wikipedia)</p>
+  <p><strong>1987–89</strong> — M.I.K. Automotive of North Hollywood becomes the
+  US importer. The final editions are the SE and the Gran Finale — a dealer
+  version of the SE with a rear spoiler and special badges. The last cars are
+  built in December 1989, and the final four US cars arrive in April 1990.
+  (Source: Wikipedia)</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Production figures — handle with care</h2>
+  <p>No two published sources give quite the same total, and no factory
+  year-by-year table appears in the sources below. What is in print:</p>
+  <table>
+    <thead>
+      <tr><th>Figure</th><th>Number</th><th>Source</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Fiat era, 1972–82</td><td>~140,500</td><td>Wikipedia, citing Phil Ward</td></tr>
+      <tr><td>Bertone era, 1982–89</td><td>~19,500</td><td>Wikipedia, citing Phil Ward</td></tr>
+      <tr><td>1300 cars, 1972–78</td><td>102,599</td><td>Hemmings</td></tr>
+      <tr><td>1500 cars, 1979–87</td><td>53,860</td><td>Hemmings</td></tr>
+      <tr><td>Total, all sources</td><td>~150,000 (Fiat Heritage) to ~170,000; about 160,000 is the commonly quoted figure</td><td>Plethore Cars; Wikipedia</td></tr>
+      <tr><td>Still on the road</td><td>1,034 plated in the US and 115 in Canada (2018 figures); 355 road-legal in the UK (December 2025)</td><td>Wikipedia</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">The differences come down to counting methods and rounding in
+  the original records — treat any single total as an approximation.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Racing cars and might-have-beens</h2>
+  <p><strong>Filipinetti (1973)</strong> — The first X1/9 race car, shown at the
+  Geneva Motor Show in March 1973 by Scuderia Filipinetti and developed by Mike
+  Parkes, later of Lancia Stratos fame: about 160 hp from the 1290 cc engine.
+  (Source: Wikipedia)</p>
+  <p><strong>Abarth Prototipo (1973–74)</strong> — Abarth built the X1/9 into a
+  rally car with a 1,840 cc 16-valve engine on twin Weber carburetors, flared
+  arches and a roof-mounted air intake, meaning it to replace the 124 Spider
+  Abarth. Fiat chose the 131 Abarth as its rally platform instead. About five
+  genuine Prototipos were built. (Source: Wikipedia)</p>
+  <p><strong>Dallara Icsunonove (1975)</strong> — Dallara took the X1/9 into the
+  World Championship for Makes as a Group 5 silhouette car, with a 16-valve
+  head, huge arches and an oversized rear wing. (Source: Wikipedia)</p>
+  <p><strong>Bertone's own studies</strong> — Bertone built an all-aluminum
+  "Superlight" (five cars, with Alcan), a stretched 2+1 "Passo Lungo," and a
+  full-convertible Spider. None reached production; the survivors are in the
+  Bertone collection at the Volandia museum near Milan's Malpensa airport.
+  (Source: Wikipedia)</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">In this registry</h2>
+  <p>The registry itself is one of the sources now. It holds {{ total }} cars,
+  counted here by their recorded year:</p>
+  <table>
+    <thead>
+      <tr><th>Year</th><th>Cars in this registry</th></tr>
+    </thead>
+    <tbody>
+    {% for year, count in year_rows %}
+      <tr><td>{{ year }}</td><td>{{ count }}</td></tr>
+    {% endfor %}
+    {% if unknown_years %}
+      <tr><td>Year not recorded</td><td>{{ unknown_years }}</td></tr>
+    {% endif %}
+    </tbody>
+  </table>
+  <p class="muted">Counted live from the registry's records — as owners claim
+  and correct their cars, this table improves.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Sources</h2>
+  <p><a href="https://en.wikipedia.org/wiki/Fiat_X1/9" target="_blank" rel="noopener noreferrer">Wikipedia — Fiat X1/9</a><br>
+  <span class="muted">The spine of this page; its production totals come from Phil Ward,
+  Fiat X1/9 — A Collector's Guide (Motor Racing Publications, 2001), and its
+  specifications from Fiat — Tutti i modelli del Novecento (Editoriale Domus).</span></p>
+  <p><a href="https://www.hemmings.com/stories/fiats-wild-wonderful-wedge-1972-1987-fiat-x1-9/" target="_blank" rel="noopener noreferrer">Hemmings — Fiat's Wild, Wonderful Wedge</a><br>
+  <span class="muted">Production split between the 1300 and 1500 cars.</span></p>
+  <p><a href="https://www.plethorecars.fr/magazine/en/automobile-stories-en/fiat-x1-9-and-bertone-x1-9-history-and-production/" target="_blank" rel="noopener noreferrer">Plethore Cars — Fiat X1/9 and Bertone X1/9: history and production</a><br>
+  <span class="muted">Including Fiat Heritage's own total of about 150,000 cars.</span></p>
+  <p><a href="https://carrozzieri-italiani.com/fiat-x1-9-the-untold-story-of-bertones-mid-engine-masterpiece/" target="_blank" rel="noopener noreferrer">Carrozzieri Italiani — Fiat X1/9: The Untold Story</a><br>
+  <span class="muted">The Agnelli-at-Grugliasco story.</span></p>
+  <p><a href="https://driventowrite.com/2024/12/27/loves-dart-less-or-more-the-answers/" target="_blank" rel="noopener noreferrer">Driven to Write — Love's Dart</a><br>
+  <span class="muted">US sales figures for the peak years.</span></p>
+  <p class="muted">Found an error, or a better source? Use the report-an-issue
+  flag on any car page, or tell the registry's moderator — this page improves
+  the same way the registry does.</p>
+</div>
+{% endblock %}
