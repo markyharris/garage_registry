@@ -130,11 +130,14 @@ def home(request):
     registries = Registry.objects.annotate(
         car_count=Count("cars", filter=Q(cars__moderation_status=APPROVED))
     ).order_by("name")
+    # Recently added: one row of four, and a car is only eligible
+    # once it has a photo (Mark's rule, Dec 16, 2026).
     recent_cars = (
-        Car.objects.filter(moderation_status=APPROVED)
+        Car.objects.filter(moderation_status=APPROVED, photos__isnull=False)
         .select_related("registry")
         .prefetch_related("photos")
-        .order_by("-created_at", "-id")[:8]
+        .order_by("-created_at", "-id")
+        .distinct()[:4]
     )
     return render(
         request,
@@ -306,9 +309,10 @@ def car_list(request, slug):
     recent_cars = []
     if not query and not active_filters and page.number == 1:
         recent_cars = (
-            registry.cars.filter(moderation_status=APPROVED)
+            registry.cars.filter(moderation_status=APPROVED, photos__isnull=False)
             .prefetch_related("photos")
-            .order_by("-created_at", "-id")[:8]
+            .order_by("-created_at", "-id")
+            .distinct()[:4]
         )
 
     return render(

@@ -700,7 +700,7 @@ the banner, and pagination carrying the filter.
 ## "Recently added" strip on the home page (Dec 16, 2026)
 
 At Mark's request: the site home page now ends with a **Recently
-added** section — the eight newest **approved** cars across all
+added** section — the newest **approved** cars across all
 registries, newest first (`-created_at`, `-id`), each a small card
 with the car's first photo (when it has one), its year and the
 registry's make/model, the registry name, and the date it was
@@ -726,6 +726,12 @@ list page (it still shows on the home page's registry card); the
 search form and the per-page selector sit on one row (`.list-controls`
 flex, search left, selector right); and the Recently added strip
 moved from below the pagination to above the car table.
+
+**One row, photos only (Dec 16, 2026, Mark's rule):** the strip
+shows at most **four** cars — one row at desktop width — and a
+car is eligible only once it has at least one photo
+(`photos__isnull=False` in both the home and car-list queries).
+Both places use the same rule, since they share the include.
 
 ## "Last changed" date now maintained (Dec 15, 2026)
 

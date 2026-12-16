@@ -2015,6 +2015,12 @@ check("date-changed fixture cleaned up",
 _ra = Car.objects.create(
     registry=_fiat, vin="ZZRECENT0000001", year="ZZRECENT",
     moderation_status=Car.ModerationStatus.APPROVED)
+# A car is only eligible for Recently added once it has a photo;
+# the fixture borrows an existing media file for its photo row.
+Photo.objects.create(car=_ra, image="cars/X19.jpg")
+_rb = Car.objects.create(
+    registry=_fiat, vin="ZZNOPHOTO000001", year="ZZNOPHOTO",
+    moderation_status=Car.ModerationStatus.APPROVED)
 _rp = Car.objects.create(
     registry=_fiat, vin="ZZPENDING000001", year="ZZPENDING",
     moderation_status=Car.ModerationStatus.PENDING)
@@ -2023,15 +2029,21 @@ try:
     _home = r.content.decode()
     check("home page shows the Recently added section",
           r.status_code == 200 and "Recently added" in _home)
-    check("newest approved car appears in Recently added",
+    check("newest approved car with a photo appears in Recently added",
           "ZZRECENT" in _home)
+    check("approved car without a photo stays out of Recently added",
+          "ZZNOPHOTO" not in _home)
+    check("Recently added is a single row of four cards",
+          _home.count('class="recent-card"') == 4)
     check("pending car stays out of Recently added",
           "ZZPENDING" not in _home)
 finally:
     _ra.delete()
+    _rb.delete()
     _rp.delete()
 check("recently-added fixtures cleaned up",
       not Car.objects.filter(vin__startswith="ZZRECENT").exists()
+      and not Car.objects.filter(vin__startswith="ZZNOPHOTO").exists()
       and not Car.objects.filter(vin__startswith="ZZPENDING").exists())
 
 # --- Summary rows link to the filtered car list (Dec 16, 2026) ------
