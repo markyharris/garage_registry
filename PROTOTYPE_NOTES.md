@@ -711,6 +711,15 @@ appear. No owner name or VIN is shown. The query lives in the
 the section's presence, the newest approved car's appearance,
 and a pending car's exclusion.
 
+The same strip also appears at the foot of each registry's own
+car list page (Mark asked for it there too, the same day): the
+`car_list` view passes that registry's eight newest approved cars,
+but only for the plain first page of the list — search results and
+filtered views don't carry it. The strip markup lives in one
+shared include, `registry/_recently_added.html`, used by both
+pages. Three more checks pin its presence on the list page and
+its absence from filtered and search views.
+
 ## "Last changed" date now maintained (Dec 15, 2026)
 
 Mark Freeman freshened his entry and reported the Last Changed

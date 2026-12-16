@@ -300,6 +300,17 @@ def car_list(request, slug):
             }
         )
 
+    # Recently added strip (shared with the site home page): only on
+    # the plain first page of the list — a search or filter result
+    # page is about the cars it found, not the newest arrivals.
+    recent_cars = []
+    if not query and not active_filters and page.number == 1:
+        recent_cars = (
+            registry.cars.filter(moderation_status=APPROVED)
+            .prefetch_related("photos")
+            .order_by("-created_at", "-id")[:8]
+        )
+
     return render(
         request,
         "registry/car_list.html",
@@ -314,6 +325,7 @@ def car_list(request, slug):
             "active_filters": active_filters,
             "filter_params": filter_params,
             "filter_qs": filter_qs,
+            "recent_cars": recent_cars,
         },
     )
 

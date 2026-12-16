@@ -74,4 +74,6 @@
     <a href="?q={{ query|urlencode }}&sort={{ sort }}&dir={{ dir }}&per_page={{ per_page }}{{ filter_qs }}&page={{ page.paginator.num_pages }}">Last &raquo;</a>
   {% endif %}
 </div>
+
+{% include "registry/_recently_added.html" %}
 {% endblock %}

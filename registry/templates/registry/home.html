@@ -14,16 +14,5 @@
 {% empty %}
   <p>No registries yet.</p>
 {% endfor %}
-{% if recent_cars %}
-<h2>Recently added</h2>
-<div class="recent-row">
-  {% for car in recent_cars %}
-  <div class="recent-card">
-    {% with photo=car.photos.first %}{% if photo %}<a href="{% url 'registry:car_detail' car.registry.slug car.pk %}"><img src="{{ photo.image.url }}" alt="Photo of {{ car }}" loading="lazy"></a>{% endif %}{% endwith %}
-    <p class="recent-title"><a href="{% url 'registry:car_detail' car.registry.slug car.pk %}">{{ car.year }} {{ car.registry.make }} {{ car.registry.model }}</a></p>
-    <p class="muted">{{ car.registry.name }} · added {{ car.created_at|date:"M j, Y" }}</p>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
+{% include "registry/_recently_added.html" %}
 {% endblock %}

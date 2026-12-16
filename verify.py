@@ -2075,6 +2075,19 @@ r = Client().get(f"/r/fiat-x1-9/?year={_top_year}&per_page=10")
 check("pagination links carry the filter",
       f"year={_top_year}" in r.content.decode())
 
+# The registry's own list page carries the Recently added strip too
+# (Mark found the home-page one and asked for it here as well), but
+# only on the plain first page — never on a search or filtered view.
+r = Client().get("/r/fiat-x1-9/")
+check("list page shows the Recently added strip",
+      "Recently added" in r.content.decode())
+r = Client().get(f"/r/fiat-x1-9/?year={_top_year}")
+check("filtered list hides the Recently added strip",
+      "Recently added" not in r.content.decode())
+r = Client().get("/r/fiat-x1-9/?q=128AS")
+check("search results hide the Recently added strip",
+      "Recently added" not in r.content.decode())
+
 print()
 if failures:
     print("FAILURES:", failures)
