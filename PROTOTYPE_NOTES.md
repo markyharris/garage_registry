@@ -742,6 +742,15 @@ not just its form — sits flush with that same right edge (the
 form measured ~10px wider than the select; text-align closes
 the gap).
 
+First live check of that change caught a second fault the local
+mirror didn't have: on the live data the **table itself** was
+wider than the page column — one car's long unbroken owner/city
+string forced the auto-layout table past 960px, so the strip
+and dropdown (correctly 960) looked short. Reproduced locally
+with a stress fixture; the fix is `overflow-wrap: anywhere` on
+`th, td`, which lets long strings wrap and keeps the table at
+the column width. Any page with a data table benefits.
+
 ## "Last changed" date now maintained (Dec 15, 2026)
 
 Mark Freeman freshened his entry and reported the Last Changed
