@@ -106,14 +106,111 @@ class YesNoDropdownMixin:
         return self.initial.get(name, "") or ""
 
 
-class CarEditForm(YesNoDropdownMixin, forms.ModelForm):
+OTHER_CHOICE = "__other__"
+
+# Standard values for the fields the legacy registry stored as free
+# text and the summary page groups by. Anything outside the list is
+# still possible through the paired "Other" type-in box (see the
+# mixin below): engine swaps, two-tone paint, specific carb setups.
+FUEL_DELIVERY_CHOICES = (
+    "Carbureted",
+    "Fuel Injected",
+    "Programmable Engine Management",
+)
+
+ENGINE_SIZE_CHOICES = (
+    "1300",
+    "1500",
+)
+
+CURRENT_COLOR_CHOICES = (
+    "Black", "Blue", "Blue Metallic", "Bronze", "Brown",
+    "Champagne Silver", "Dark Green", "Dark Red", "Gold", "Green",
+    "Light Blue Metallic", "Light Metallic Red", "Metallic Gold",
+    "Orange", "Red", "Rosso", "Rosso Metallic", "Silver", "Tan",
+    "Violet", "White", "Yellow",
+)
+
+DROPDOWN_WITH_OTHER_FIELDS = {
+    "fuel_delivery": FUEL_DELIVERY_CHOICES,
+    "engine_size": ENGINE_SIZE_CHOICES,
+    "curr_color_ext": CURRENT_COLOR_CHOICES,
+}
+
+
+class DropdownWithOtherMixin:
+    """Present fuel delivery, engine size and current exterior color
+    as dropdowns of the standard values, each paired with an "Other"
+    type-in box for the oddballs. The database columns stay free
+    text; the form resolves the dropdown + type-in pair back into a
+    single stored string. A car whose stored value sits outside the
+    standard set opens with Other selected and the value filled in,
+    so opening and saving the form never silently discards it."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, standard in DROPDOWN_WITH_OTHER_FIELDS.items():
+            stored = self._stored_dropdown_value(name)
+            if stored and stored not in standard:
+                selected, other = OTHER_CHOICE, stored
+            else:
+                selected, other = stored, ""
+            label = self.fields[name].label
+            self.fields[name] = forms.ChoiceField(
+                choices=[("", "Not recorded")]
+                + [(value, value) for value in standard]
+                + [(OTHER_CHOICE, "Other — type it in below")],
+                required=False,
+                label=label,
+            )
+            self.initial[name] = selected
+            self.initial[f"{name}_other"] = other
+            other_field = forms.CharField(
+                required=False,
+                label=f"{label} — other",
+                help_text="Only used when the dropdown above "
+                          "is set to Other.",
+            )
+            fields = {}
+            for key, value in self.fields.items():
+                fields[key] = value
+                if key == name:
+                    fields[f"{name}_other"] = other_field
+            self.fields = fields
+
+    def _stored_dropdown_value(self, name):
+        # Same convention as YesNoDropdownMixin._stored_value.
+        instance = getattr(self, "instance", None)
+        if instance is not None and instance.pk:
+            return getattr(instance, name) or ""
+        return self.initial.get(name, "") or ""
+
+    def clean(self):
+        cleaned = super().clean()
+        for name in DROPDOWN_WITH_OTHER_FIELDS:
+            if cleaned.get(name) == OTHER_CHOICE:
+                text = (cleaned.get(f"{name}_other") or "").strip()
+                if text:
+                    cleaned[name] = text
+                else:
+                    self.add_error(
+                        f"{name}_other",
+                        "Type the value here, or pick one of the "
+                        "standard choices in the dropdown above.",
+                    )
+        return cleaned
+
+
+class CarEditForm(YesNoDropdownMixin, DropdownWithOtherMixin,
+                  forms.ModelForm):
     class Meta:
         model = Car
         fields = CAR_EDITABLE_FIELDS
         widgets = {"history": forms.Textarea(attrs={"rows": 6})}
 
 
-class CarSubmissionForm(YesNoDropdownMixin, forms.ModelForm):
+class CarSubmissionForm(YesNoDropdownMixin, DropdownWithOtherMixin,
+                        forms.ModelForm):
     """A logged-in user adding a car to a registry. Submissions start
     as moderation-pending in the view; the form only collects data."""
 

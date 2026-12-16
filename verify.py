@@ -323,6 +323,14 @@ def zz_car_form_data(car, **overrides):
     for field in ("show_owner_name", "show_city", "allow_contact"):
         if getattr(car, field):
             data[field] = "on"
+    # The dropdown-with-other fields post the way a browser does:
+    # a standard value as itself, anything else as Other + type-in.
+    from registry.forms import DROPDOWN_WITH_OTHER_FIELDS, OTHER_CHOICE
+    for field, standard in DROPDOWN_WITH_OTHER_FIELDS.items():
+        value = data[field]
+        if value and value not in standard:
+            data[field] = OTHER_CHOICE
+            data[f"{field}_other"] = value
     data.update(overrides)
     return data
 
@@ -1568,6 +1576,150 @@ check("dropdowns test data cleaned up (pristine state restored)",
       and Photo.objects.count() == 84
       and not User.objects.filter(username="zzdrop").exists()
       and Car.objects.get(pk=na_car.pk).registered == "Not Applicable")
+
+# ------------------------------------------- Dropdowns with "Other"
+# Fuel delivery, engine size and current exterior color render as
+# dropdowns of standard values plus an "Other" type-in box, so the
+# summary page stops growing duplicate rows from variant spellings
+# (Carb / carbueted / Carbureted). The normalize_car_fields command
+# folds the duplicates already in the data; genuine oddballs (2x
+# DCNF, engine swaps, two-tone paint) stay exactly as entered.
+import io as _io  # noqa: E402
+
+from django.core.management import call_command as _call_command  # noqa: E402
+
+other_client = Client()
+_other_pw = "zzother" + "-pw-2026"
+other_user = User.objects.create_user(
+    username="zzother", email="zzother@example.test", password=_other_pw)
+other_client.login(username="zzother", password=_other_pw)
+dcnf_car = Car.objects.filter(fuel_delivery="2x DCNF").first()
+dcnf_orig_claimed = dcnf_car.claimed_by_id
+try:
+    r = other_client.get("/r/fiat-x1-9/add/")
+    check("other-dropdowns: add page 200", r.status_code == 200)
+    add_html = r.content.decode()
+    check("other-dropdowns: fuel select has the standard values + Other",
+          select_options(add_html, "fuel_delivery") == [
+              ("", "Not recorded"), ("Carbureted", "Carbureted"),
+              ("Fuel Injected", "Fuel Injected"),
+              ("Programmable Engine Management",
+               "Programmable Engine Management"),
+              ("__other__", "Other — type it in below")],
+          f"(got {select_options(add_html, 'fuel_delivery')})")
+    check("other-dropdowns: engine select has 1300/1500 + Other",
+          select_options(add_html, "engine_size") == [
+              ("", "Not recorded"), ("1300", "1300"), ("1500", "1500"),
+              ("__other__", "Other — type it in below")],
+          f"(got {select_options(add_html, 'engine_size')})")
+    color_options = select_options(add_html, "curr_color_ext") or []
+    check("other-dropdowns: color select has standards + Other",
+          color_options[0] == ("", "Not recorded")
+          and ("Red", "Red") in color_options
+          and ("Rosso Metallic", "Rosso Metallic") in color_options
+          and color_options[-1]
+          == ("__other__", "Other — type it in below"),
+          f"(got {color_options})")
+
+    # A submission using standard values saves them as-is.
+    r = other_client.post("/r/fiat-x1-9/add/", {
+        "vin": "ZZOTHER1", "year": "1980", "owner_name": "Zz Other",
+        "status": "unknown", "transmission": "manual",
+        "registered": "Yes", "titled": "No",
+        "fuel_delivery": "Carbureted", "engine_size": "1500",
+        "curr_color_ext": "Red",
+    })
+    check("other-dropdowns: standard submission redirects",
+          r.status_code == 302)
+    std_car = Car.objects.get(vin="ZZOTHER1")
+    check("other-dropdowns: standard values saved",
+          std_car.fuel_delivery == "Carbureted"
+          and std_car.engine_size == "1500"
+          and std_car.curr_color_ext == "Red")
+
+    # A submission through Other saves the typed values.
+    r = other_client.post("/r/fiat-x1-9/add/", {
+        "vin": "ZZOTHER2", "year": "1979", "owner_name": "Zz Other",
+        "status": "unknown", "transmission": "manual",
+        "registered": "Yes", "titled": "No",
+        "fuel_delivery": "__other__", "fuel_delivery_other": "2x DCNF",
+        "engine_size": "__other__", "engine_size_other": "1779",
+        "curr_color_ext": "__other__",
+        "curr_color_ext_other": "Purple / Pink",
+    })
+    check("other-dropdowns: Other submission redirects",
+          r.status_code == 302)
+    odd_car = Car.objects.get(vin="ZZOTHER2")
+    check("other-dropdowns: typed values saved",
+          odd_car.fuel_delivery == "2x DCNF"
+          and odd_car.engine_size == "1779"
+          and odd_car.curr_color_ext == "Purple / Pink")
+
+    # Other with an empty type-in is refused, nothing saved.
+    r = other_client.post("/r/fiat-x1-9/add/", {
+        "vin": "ZZOTHER3", "year": "1979", "owner_name": "Zz Other",
+        "status": "unknown", "transmission": "manual",
+        "registered": "Yes", "titled": "No",
+        "fuel_delivery": "__other__", "fuel_delivery_other": "",
+    })
+    check("other-dropdowns: Other without a value redisplays the form",
+          r.status_code == 200)
+    check("other-dropdowns: refused submission saved nothing",
+          not Car.objects.filter(vin="ZZOTHER3").exists())
+
+    # Editing a car whose stored value is an oddball: Other opens
+    # selected with the value filled in, and saving preserves it.
+    dcnf_car.claimed_by = other_user
+    dcnf_car.save()
+    r = other_client.get(f"/r/fiat-x1-9/cars/{dcnf_car.pk}/edit/")
+    check("other-dropdowns: edit page 200 for the DCNF car",
+          r.status_code == 200)
+    edit_html = r.content.decode()
+    check("other-dropdowns: Other renders selected for the oddball",
+          '<option value="__other__" selected>' in edit_html)
+    check("other-dropdowns: oddball prefilled in the type-in box",
+          'value="2x DCNF"' in edit_html)
+    r = other_client.post(
+        f"/r/fiat-x1-9/cars/{dcnf_car.pk}/edit/",
+        zz_car_form_data(dcnf_car))
+    check("other-dropdowns: edit save redirects", r.status_code == 302)
+    dcnf_car.refresh_from_db()
+    check("other-dropdowns: edit save preserves 2x DCNF",
+          dcnf_car.fuel_delivery == "2x DCNF",
+          f"(got {dcnf_car.fuel_delivery!r})")
+
+    # The cleanup command folds the known duplicate spellings.
+    scratch = Car.objects.create(
+        registry=reg, vin="ZZNORM1", fuel_delivery="carbueted",
+        engine_size="1500 cc", curr_color_ext="rosso metalic")
+    dcnf_before = Car.objects.filter(fuel_delivery="2x DCNF").count()
+    _call_command("normalize_car_fields", "--apply",
+                  stdout=_io.StringIO())
+    scratch.refresh_from_db()
+    check("other-dropdowns: normalize folds carbueted -> Carbureted",
+          scratch.fuel_delivery == "Carbureted",
+          f"(got {scratch.fuel_delivery!r})")
+    check("other-dropdowns: normalize folds 1500 cc -> 1500",
+          scratch.engine_size == "1500",
+          f"(got {scratch.engine_size!r})")
+    check("other-dropdowns: normalize folds rosso metalic",
+          scratch.curr_color_ext == "Rosso Metallic",
+          f"(got {scratch.curr_color_ext!r})")
+    check("other-dropdowns: normalize leaves the oddballs alone",
+          Car.objects.filter(fuel_delivery="2x DCNF").count()
+          == dcnf_before)
+    scratch.delete()
+finally:
+    Car.objects.filter(vin__startswith="ZZOTHER").delete()
+    Car.objects.filter(vin__startswith="ZZNORM").delete()
+    dcnf_car.claimed_by_id = dcnf_orig_claimed
+    dcnf_car.save()
+    User.objects.filter(username="zzother").delete()
+check("other-dropdowns test data cleaned up (pristine state restored)",
+      Car.objects.count() == 266
+      and Photo.objects.count() == 84
+      and not User.objects.filter(username="zzother").exists()
+      and Car.objects.get(pk=dcnf_car.pk).fuel_delivery == "2x DCNF")
 
 # --------------------------------------------- VIN decoder (Research tool)
 # Public page, X1/9 only: explains a VIN field by field, verifies the

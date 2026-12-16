@@ -477,9 +477,11 @@ selector instead of a text box.
   appends that value as an extra option, so it renders selected and
   saving the form never silently wipes it.
 - Status was already a model-choice select and is unchanged;
-  variant, colors, engine size and fuel delivery stay free text —
-  the data shows genuinely open-ended values there (Weber setups,
-  engine swaps).
+  variant and the other color fields stay free text — the data
+  shows genuinely open-ended values there (Weber setups, engine
+  swaps). (Engine size, fuel delivery and current exterior color
+  moved to dropdowns-with-Other on Dec 15, 2026 — see the next
+  section.)
 
 19 further checks in verify.py (281 total, all passing) cover the
 display labels, the exact option sets rendered on the add page, a
@@ -491,6 +493,44 @@ option and preserving it through a save — ending back at the
 pristine 266-car / 84-photo state. (The phase 1 display-preference
 fixture now uses transmission "manual" and expects the "Manual"
 label, following the new choice set.)
+
+## Dropdowns with "Other" — fuel delivery, engine size, current color
+
+Added Dec 15, 2026, at Mark's request: the summary page grouped the
+free-text fields by exact string, so the same thing showed as
+several rows ("Carb" / "carbueted" / "Carbureted", "white" /
+"White", "1500 cc" / "1500").
+
+- **Forms** — a `DropdownWithOtherMixin` in `forms.py` (shared by
+  the submission and edit forms, alongside the Yes/No mixin)
+  presents each of the three fields as a dropdown of standard
+  values — fuel delivery: Carbureted / Fuel Injected /
+  Programmable Engine Management; engine size: 1300 / 1500;
+  current exterior color: the 22 standard colors — plus an
+  "Other — type it in below" choice paired with a type-in box.
+  The columns stay free text; the form resolves the pair back to
+  one stored string. A car whose stored value is outside the
+  standard set opens with Other selected and the value filled in,
+  so saving never silently discards an oddball (2x DCNF, a 1779
+  swap, two-tone paint). Other with an empty type-in is a form
+  error.
+- **Data cleanup** — the `normalize_car_fields` management command
+  folds the known duplicates (dry run by default, `--apply` to
+  write): Carb / carbueted / Gasoline → Carbureted, EFI → Fuel
+  Injected; 1500 cc / "1500 (soon)" → 1500, 1301 → 1300, "None" →
+  blank; color case/spelling variants folded (white → White,
+  rosso metalic → Rosso Metallic, drark red → Dark Red, ...) and
+  the non-colors ("unchanged from new", "In progress", two
+  keyboard-garbage entries) blanked. It writes with queryset
+  `update()`, bypassing `Car.save()`, so the janitorial pass does
+  not stamp "Last changed" on the cars it touches. Genuine
+  oddballs are deliberately unmapped.
+
+20 further checks in verify.py cover the exact option sets on the
+add page, standard and Other submissions saving the right strings,
+the empty-Other refusal, an edit of a 2x DCNF car preserving its
+value through a save, and the normalize command's mapping run
+against scratch rows.
 
 ## VIN decoder (Research page tool)
 
