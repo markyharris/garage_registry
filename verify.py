@@ -1690,13 +1690,13 @@ try:
 
     # The cleanup command folds the known duplicate spellings.
     scratch = Car.objects.create(
-        registry=reg, vin="ZZNORM1", fuel_delivery="carbueted",
+        registry=reg, vin="ZZNORM1", fuel_delivery="Carburettor",
         engine_size="1500 cc", curr_color_ext="rosso metalic")
     dcnf_before = Car.objects.filter(fuel_delivery="2x DCNF").count()
     _call_command("normalize_car_fields", "--apply",
                   stdout=_io.StringIO())
     scratch.refresh_from_db()
-    check("other-dropdowns: normalize folds carbueted -> Carbureted",
+    check("other-dropdowns: normalize folds Carburettor -> Carbureted",
           scratch.fuel_delivery == "Carbureted",
           f"(got {scratch.fuel_delivery!r})")
     check("other-dropdowns: normalize folds 1500 cc -> 1500",

@@ -22,8 +22,11 @@ from registry.models import Car
 
 FUEL_DELIVERY_MAP = {
     "Carb": "Carbureted",
+    "carb": "Carbureted",
     "carbueted": "Carbureted",
+    "Carburettor": "Carbureted",
     "EFI": "Fuel Injected",
+    "Fuel Injection": "Fuel Injected",
     # A 1976 1300 car; "Gasoline" names the fuel, not the delivery
     # system, and a 1976 X1/9 was carbureted.
     "Gasoline": "Carbureted",
