@@ -711,14 +711,21 @@ appear. No owner name or VIN is shown. The query lives in the
 the section's presence, the newest approved car's appearance,
 and a pending car's exclusion.
 
-The same strip also appears at the foot of each registry's own
-car list page (Mark asked for it there too, the same day): the
-`car_list` view passes that registry's eight newest approved cars,
-but only for the plain first page of the list — search results and
-filtered views don't carry it. The strip markup lives in one
-shared include, `registry/_recently_added.html`, used by both
-pages. Three more checks pin its presence on the list page and
-its absence from filtered and search views.
+The same strip also appears on each registry's own car list page
+(Mark asked for it there too, the same day): the `car_list` view
+passes that registry's eight newest approved cars, but only for
+the plain first page of the list — search results and filtered
+views don't carry it. The strip markup lives in one shared
+include, `registry/_recently_added.html`, used by both pages.
+Three more checks pin its presence on the list page and its
+absence from filtered and search views.
+
+**List-page layout rearrangement (Dec 16, 2026, Mark's request):**
+the registry description paragraph no longer shows on the car
+list page (it still shows on the home page's registry card); the
+search form and the per-page selector sit on one row (`.list-controls`
+flex, search left, selector right); and the Recently added strip
+moved from below the pagination to above the car table.
 
 ## "Last changed" date now maintained (Dec 15, 2026)
 

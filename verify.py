@@ -2079,8 +2079,13 @@ check("pagination links carry the filter",
 # (Mark found the home-page one and asked for it here as well), but
 # only on the plain first page — never on a search or filtered view.
 r = Client().get("/r/fiat-x1-9/")
+_list = r.content.decode()
 check("list page shows the Recently added strip",
-      "Recently added" in r.content.decode())
+      "Recently added" in _list)
+check("list page no longer shows the registry description",
+      "imported from the legacy registry database" not in _list)
+check("Recently added strip sits above the car table",
+      _list.index("Recently added") < _list.index("<table"))
 r = Client().get(f"/r/fiat-x1-9/?year={_top_year}")
 check("filtered list hides the Recently added strip",
       "Recently added" not in r.content.decode())
