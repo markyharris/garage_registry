@@ -8,24 +8,21 @@
   <p><span class="tag">Not yet public — {{ car.get_moderation_status_display|lower }}</span></p>
 {% endif %}
 
+{% if is_owner or car.claimed_by or user.is_authenticated %}
 <div class="card">
   {% if is_owner %}
     <p>This car is on your account.
       <a href="{% url 'registry:car_edit' registry.slug car.pk %}">Edit its record or add photos</a></p>
   {% elif car.claimed_by %}
     <p class="muted">This car has been claimed by its owner.</p>
-  {% elif user.is_authenticated %}
-    {% if has_pending_claim %}
-      <p class="muted">Your claim for this car is with the moderators.</p>
-    {% else %}
-      <p>Is this your car? <a href="{% url 'registry:claim_car' registry.slug car.pk %}">Claim it</a>
-      and you can keep its record up to date.</p>
-    {% endif %}
+  {% elif has_pending_claim %}
+    <p class="muted">Your claim for this car is with the moderators.</p>
   {% else %}
-    <p class="muted">Is this your car? <a href="{% url 'login' %}?next={{ request.path }}">Log in</a>
-    or <a href="{% url 'registry:signup' %}">sign up</a> to claim it.</p>
+    <p>Is this your car? <a href="{% url 'registry:claim_car' registry.slug car.pk %}">Claim it</a>
+    and you can keep its record up to date.</p>
   {% endif %}
 </div>
+{% endif %}
 
 {% if car.photos.all %}
 <div class="card photos">

@@ -751,6 +751,12 @@ with a stress fixture; the fix is `overflow-wrap: anywhere` on
 `th, td`, which lets long strings wrap and keeps the table at
 the column width. Any page with a data table benefits.
 
+**Claim prompt is members-only (Dec 16, 2026, Mark's call):** the
+"Is this your car? Claim it" card on a car page now shows only
+to logged-in users. Logged-out visitors see no card at all on an
+unclaimed car (the "claimed by its owner" note still shows to
+everyone). Two checks pin both sides.
+
 ## "Last changed" date now maintained (Dec 15, 2026)
 
 Mark Freeman freshened his entry and reported the Last Changed

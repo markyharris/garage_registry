@@ -2105,6 +2105,28 @@ r = Client().get("/r/fiat-x1-9/?q=128AS")
 check("search results hide the Recently added strip",
       "Recently added" not in r.content.decode())
 
+# The claim prompt on a car page is for members only (Mark's call,
+# Dec 16, 2026): logged-out visitors no longer see "Is this your
+# car?" on every unclaimed car.
+from django.contrib.auth import get_user_model
+
+_viewer = get_user_model().objects.create_user(
+    username="zzviewer", password="zz-viewer-pw")
+_viewer_client = Client()
+_viewer_client.force_login(_viewer)
+_unclaimed = Car.objects.filter(
+    registry=_fiat, moderation_status=Car.ModerationStatus.APPROVED,
+    claimed_by__isnull=True).first()
+r = Client().get(f"/r/fiat-x1-9/cars/{_unclaimed.pk}/")
+check("logged-out visitors do not see the claim prompt",
+      "Is this your car" not in r.content.decode())
+r = _viewer_client.get(f"/r/fiat-x1-9/cars/{_unclaimed.pk}/")
+check("logged-in users still see the claim prompt",
+      "Is this your car" in r.content.decode())
+_viewer.delete()
+check("claim-prompt viewer fixture cleaned up",
+      not get_user_model().objects.filter(username="zzviewer").exists())
+
 print()
 if failures:
     print("FAILURES:", failures)
