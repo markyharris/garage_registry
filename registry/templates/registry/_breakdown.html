@@ -6,7 +6,7 @@
     </thead>
     <tbody>
     {% for row in rows %}
-      <tr><td>{{ row.label }}</td><td>{{ row.count }}</td><td>{{ row.pct|floatformat:1 }}%</td></tr>
+      <tr><td>{% if row.filter_param %}<a href="{% url 'registry:car_list' registry.slug %}?{{ row.filter_param }}={{ row.filter_value|urlencode }}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}</td><td>{{ row.count }}</td><td>{{ row.pct|floatformat:1 }}%</td></tr>
     {% empty %}
       <tr><td colspan="3">No data.</td></tr>
     {% endfor %}

@@ -121,7 +121,10 @@ check("summary titled-yes count matches ORM", f"<td>{tit_yes}</td>" in shtml, f"
 def summary_row_present(field, value):
     n = reg.cars.filter(**{field: value}).count()
     pct = 100.0 * n / reg_total
-    pattern = rf"<td>{re.escape(value)}</td><td>{n}</td><td>{pct:.1f}%</td>"
+    # Since Dec 16, 2026 the label cell wraps the value in a link to
+    # the filtered car list; the row's label/count/share adjacency is
+    # what this check pins, with or without the anchor.
+    pattern = rf"<td>(?:<a[^>]*>)?{re.escape(value)}(?:</a>)?</td><td>{n}</td><td>{pct:.1f}%</td>"
     return re.search(pattern, shtml) is not None
 
 
@@ -155,6 +158,12 @@ aggregate_labels = (
     {label for _, label in Car.Status.choices}
     | {label for _, label in Car.Transmission.choices}
     | {"Not recorded"}
+    # The stored choice keys ride along in the summary rows' filter
+    # links (?status=unknown) since Dec 16, 2026; a junk owner named
+    # exactly a key ("unknown") is the same false positive as one
+    # named exactly a label.
+    | {value for value, _ in Car.Status.choices}
+    | {value for value, _ in Car.Transmission.choices}
 )
 summary_name_leaks = [
     n for n in owner_names
@@ -185,12 +194,12 @@ check("timestamps populated on all cars",
 check("summary has by-status table", "Cars by status" in shtml)
 check(
     "summary status row: Unknown = whole registry",
-    re.search(rf"<td>Unknown</td><td>{reg_total}</td><td>100\.0%</td>", shtml) is not None,
+    re.search(rf"<td>(?:<a[^>]*>)?Unknown(?:</a>)?</td><td>{reg_total}</td><td>100\.0%</td>", shtml) is not None,
 )
 check("summary has by-transmission table", "Cars by transmission" in shtml)
 check(
     "summary transmission row: Unknown = whole registry",
-    shtml.count(f"<td>Unknown</td><td>{reg_total}</td>") >= 2,
+    len(re.findall(rf"<td>(?:<a[^>]*>)?Unknown(?:</a>)?</td><td>{reg_total}</td>", shtml)) >= 2,
 )
 
 # Display preferences: a temporary car with show_owner_name=False must not
@@ -1999,6 +2008,72 @@ finally:
     _dc.delete()
 check("date-changed fixture cleaned up",
       not Car.objects.filter(vin="ZZDATE000000001").exists())
+
+# --- Recently added strip on the home page (Dec 16, 2026) -----------
+# The home page shows the newest approved cars across registries;
+# pending cars must never appear there.
+_ra = Car.objects.create(
+    registry=_fiat, vin="ZZRECENT0000001", year="ZZRECENT",
+    moderation_status=Car.ModerationStatus.APPROVED)
+_rp = Car.objects.create(
+    registry=_fiat, vin="ZZPENDING000001", year="ZZPENDING",
+    moderation_status=Car.ModerationStatus.PENDING)
+try:
+    r = Client().get("/")
+    _home = r.content.decode()
+    check("home page shows the Recently added section",
+          r.status_code == 200 and "Recently added" in _home)
+    check("newest approved car appears in Recently added",
+          "ZZRECENT" in _home)
+    check("pending car stays out of Recently added",
+          "ZZPENDING" not in _home)
+finally:
+    _ra.delete()
+    _rp.delete()
+check("recently-added fixtures cleaned up",
+      not Car.objects.filter(vin__startswith="ZZRECENT").exists()
+      and not Car.objects.filter(vin__startswith="ZZPENDING").exists())
+
+# --- Summary rows link to the filtered car list (Dec 16, 2026) ------
+# Every breakdown row on the summary page links to the car list
+# filtered to that row's cars (Mark's request: click 1978, see only
+# the 1978 cars). Counts are asserted against direct ORM counts.
+from collections import Counter as _Counter  # noqa: E402
+
+_approved = Car.objects.filter(
+    registry=_fiat, moderation_status=Car.ModerationStatus.APPROVED)
+_year_counts = _Counter(
+    y for y in _approved.values_list("year", flat=True) if y)
+_top_year, _top_year_n = _year_counts.most_common(1)[0]
+_other_year = next(y for y in _year_counts if y != _top_year)
+_year_vin = _approved.filter(year=_top_year).first().vin
+_other_vin = _approved.filter(year=_other_year).first().vin
+r = Client().get("/r/fiat-x1-9/summary/")
+_summary = r.content.decode()
+check("summary year row links to the filtered list",
+      f"/r/fiat-x1-9/?year={_top_year}" in _summary)
+check("summary status row links with the stored choice key",
+      "/r/fiat-x1-9/?status=unknown" in _summary)
+check("summary blank row links with the blank sentinel",
+      "/r/fiat-x1-9/?engine=__blank__" in _summary)
+r = Client().get(f"/r/fiat-x1-9/?year={_top_year}&per_page=all")
+_filtered = r.content.decode()
+check("year filter shows exactly that year's cars",
+      f"{_top_year_n} cars found" in _filtered
+      and _year_vin in _filtered and _other_vin not in _filtered)
+check("filtered list names the active filter",
+      "Showing only" in _filtered and f"Year = {_top_year}" in _filtered)
+_blank_n = _approved.filter(engine_size="").count()
+r = Client().get("/r/fiat-x1-9/?engine=__blank__&per_page=all")
+check("blank filter shows exactly the not-recorded cars",
+      f"{_blank_n} cars found" in r.content.decode())
+r = Client().get("/r/fiat-x1-9/?status=unknown&per_page=all")
+check("status filter shows all cars carrying that status",
+      f"{_approved.filter(status='unknown').count()} cars found"
+      in r.content.decode())
+r = Client().get(f"/r/fiat-x1-9/?year={_top_year}&per_page=10")
+check("pagination links carry the filter",
+      f"year={_top_year}" in r.content.decode())
 
 print()
 if failures:

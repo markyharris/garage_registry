@@ -130,6 +130,12 @@ def home(request):
     registries = Registry.objects.annotate(
         car_count=Count("cars", filter=Q(cars__moderation_status=APPROVED))
     ).order_by("name")
+    recent_cars = (
+        Car.objects.filter(moderation_status=APPROVED)
+        .select_related("registry")
+        .prefetch_related("photos")
+        .order_by("-created_at", "-id")[:8]
+    )
     return render(
         request,
         "registry/home.html",
@@ -137,6 +143,7 @@ def home(request):
             "registries": registries,
             "total_registries": registries.count(),
             "total_cars": Car.objects.filter(moderation_status=APPROVED).count(),
+            "recent_cars": recent_cars,
         },
     )
 
@@ -167,6 +174,35 @@ LIST_PER_PAGE_CHOICES = ("10", "50", "100", "all")
 LIST_DEFAULT_PER_PAGE = "50"
 
 
+# Summary-page filters: the summary breakdown rows link here, one
+# GET parameter per breakdown dimension. "__blank__" selects the cars
+# with nothing recorded for the field (the summary's "Not recorded"
+# rows). Values match case-insensitively; the data cleanup keeps one
+# canonical spelling per value, so a filtered list lines up with the
+# summary count it was clicked from.
+LIST_FILTERS = {
+    "year": "year",
+    "country": "country",
+    "state": "state",
+    "color": "curr_color_ext",
+    "engine": "engine_size",
+    "fuel": "fuel_delivery",
+    "status": "status",
+    "transmission": "transmission",
+}
+LIST_FILTER_LABELS = {
+    "year": "Year",
+    "country": "Country",
+    "state": "State",
+    "color": "Current color",
+    "engine": "Engine size",
+    "fuel": "Fuel delivery",
+    "status": "Status",
+    "transmission": "Transmission",
+}
+LIST_FILTER_BLANK = "__blank__"
+
+
 def car_list(request, slug):
     registry = get_object_or_404(Registry, slug=slug)
     cars = registry.cars.filter(moderation_status=APPROVED)
@@ -180,6 +216,31 @@ def car_list(request, slug):
             | Q(country__icontains=query)
             | Q(year__icontains=query)
         )
+
+    # Summary filters (see LIST_FILTERS): every recognised parameter
+    # present is applied, so a summary link narrows the list to that
+    # breakdown row's cars and filters compose with search and sort.
+    active_filters = []
+    filter_params = {}
+    for param, field in LIST_FILTERS.items():
+        raw = request.GET.get(param, "")
+        if not raw:
+            continue
+        filter_params[param] = raw
+        if raw == LIST_FILTER_BLANK:
+            cars = cars.filter(**{field: ""})
+            value_label = "Not recorded"
+        else:
+            cars = cars.filter(**{f"{field}__iexact": raw})
+            value_label = raw
+            if field == "status":
+                value_label = dict(Car.Status.choices).get(raw, raw)
+            elif field == "transmission":
+                value_label = dict(Car.Transmission.choices).get(raw, raw)
+        active_filters.append(
+            {"label": LIST_FILTER_LABELS[param], "value_label": value_label}
+        )
+    filter_qs = ("&" + urlencode(filter_params)) if filter_params else ""
 
     # Sorting: unknown keys/directions fall back to the default
     # (legacy) ordering rather than erroring.
@@ -224,6 +285,7 @@ def car_list(request, slug):
     columns = []
     for key, label in LIST_COLUMNS:
         params = {"sort": key, "per_page": per_page}
+        params.update(filter_params)
         if query:
             params["q"] = query
         params["dir"] = (
@@ -249,6 +311,9 @@ def car_list(request, slug):
             "dir": direction,
             "per_page": per_page,
             "columns": columns,
+            "active_filters": active_filters,
+            "filter_params": filter_params,
+            "filter_qs": filter_qs,
         },
     )
 
@@ -281,44 +346,57 @@ def car_detail(request, slug, pk):
     )
 
 
-def _breakdown(cars, field, total, order="count"):
+def _breakdown(cars, field, total, order="count", filter_param=None):
     """Aggregate counts for one field, as display rows.
 
     Aggregates only: each row is a field value, how many cars have it,
     and its share of the registry total. Blank values are grouped as
-    "Not recorded" so the shares add up to 100%.
+    "Not recorded" so the shares add up to 100%. When filter_param is
+    given, each row also carries the car-list filter that selects
+    exactly that row's cars, so the template can link the row to the
+    filtered list.
     """
     rows = cars.values(field).annotate(n=Count("id"))
     if order == "value":
         rows = rows.order_by(field)
     else:
         rows = rows.order_by("-n", field)
-    return [
-        {
+    out = []
+    for row in rows:
+        item = {
             "label": row[field] if row[field] else "Not recorded",
             "count": row["n"],
             "pct": (100.0 * row["n"] / total) if total else 0.0,
         }
-        for row in rows
-    ]
+        if filter_param:
+            item["filter_param"] = filter_param
+            item["filter_value"] = row[field] if row[field] else LIST_FILTER_BLANK
+        out.append(item)
+    return out
 
 
-def _breakdown_choices(cars, field, choices, total):
+def _breakdown_choices(cars, field, choices, total, filter_param=None):
     """Like _breakdown, but for a choices field: rows show the choice
-    labels, in the order the choices are declared."""
+    labels, in the order the choices are declared. The filter value
+    carried by each row is the stored choice key, not the label."""
     counts = dict(cars.values(field).annotate(n=Count("id")).values_list(field, "n"))
     labels = dict(choices)
     rows = []
     for value in labels:
         n = counts.pop(value, 0)
         if n:
-            rows.append({
+            item = {
                 "label": labels[value],
                 "count": n,
                 "pct": (100.0 * n / total) if total else 0.0,
-            })
+            }
+            if filter_param:
+                item["filter_param"] = filter_param
+                item["filter_value"] = value
+            rows.append(item)
     # Any stored value not among the declared choices (shouldn't happen,
     # but stay honest): group the remainder rather than dropping it.
+    # The remainder mixes values, so its row carries no single filter.
     remainder = sum(counts.values())
     if remainder:
         rows.append({
@@ -362,15 +440,18 @@ def registry_summary(request, slug):
             "titled_yes": titled_yes,
             "titled_pct": pct(titled_yes),
             "us_total": us_cars.count(),
-            "by_year": _breakdown(cars, "year", total, order="value"),
-            "by_country": _breakdown(cars, "country", total),
-            "by_state": _breakdown(us_cars, "state", total),
-            "by_color": _breakdown(cars, "curr_color_ext", total),
-            "by_engine": _breakdown(cars, "engine_size", total),
-            "by_fuel": _breakdown(cars, "fuel_delivery", total),
-            "by_status": _breakdown_choices(cars, "status", Car.Status.choices, total),
+            "by_year": _breakdown(cars, "year", total, order="value", filter_param="year"),
+            "by_country": _breakdown(cars, "country", total, filter_param="country"),
+            "by_state": _breakdown(us_cars, "state", total, filter_param="state"),
+            "by_color": _breakdown(cars, "curr_color_ext", total, filter_param="color"),
+            "by_engine": _breakdown(cars, "engine_size", total, filter_param="engine"),
+            "by_fuel": _breakdown(cars, "fuel_delivery", total, filter_param="fuel"),
+            "by_status": _breakdown_choices(
+                cars, "status", Car.Status.choices, total, filter_param="status"
+            ),
             "by_transmission": _breakdown_choices(
-                cars, "transmission", Car.Transmission.choices, total
+                cars, "transmission", Car.Transmission.choices, total,
+                filter_param="transmission",
             ),
         },
     )

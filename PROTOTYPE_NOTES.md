@@ -661,6 +661,56 @@ optional `request`; when passed, it appends "Moderation queue:
 every queue notification carries the link. Two checks in
 verify.py pin it (claim email, new-car email).
 
+## Summary rows link to the filtered car list (Dec 16, 2026)
+
+Mark's idea: every row of every summary breakdown is a link to the
+registry's car list filtered to exactly that row's cars — click
+"1978" in the By year table and the list shows only the 1978 cars.
+
+- **Filters** — the car list accepts one GET parameter per summary
+  dimension (`LIST_FILTERS` in views.py): `year`, `country`,
+  `state`, `color` (curr_color_ext), `engine` (engine_size), `fuel`
+  (fuel_delivery), `status`, `transmission`. Values match
+  case-insensitively (`__iexact`); the special value `__blank__`
+  selects cars with nothing recorded (the summary's "Not recorded"
+  rows). Every recognised parameter present is applied, so filters
+  compose with each other, with the search box, and with sorting.
+  Unknown parameters are ignored.
+- **Links** — `_breakdown` / `_breakdown_choices` rows carry
+  `filter_param` + `filter_value` (the stored choice key for
+  status/transmission, never the display label); `_breakdown.html`
+  renders the label as a link when both are present. The choices
+  helpers' mixed "Not recorded" remainder row carries no filter
+  and stays plain text.
+- **List page** — an active filter shows a "Showing only: Year =
+  1978 — Show all cars" banner above the results, and the filter
+  is carried through the search form, the page-size form, the
+  column-sort links and the pagination links, so no control drops
+  it.
+- One known wrinkle: the summary's By state table counts US cars
+  only, while the state filter matches any car carrying that state
+  value, so a state row's count can differ by a car or two when a
+  non-US record happens to carry a US state name (two such cars
+  exist in the live data).
+
+Eight checks in verify.py pin the summary links (year, status key,
+blank sentinel), the filtered counts against direct ORM counts,
+the banner, and pagination carrying the filter.
+
+## "Recently added" strip on the home page (Dec 16, 2026)
+
+At Mark's request: the site home page now ends with a **Recently
+added** section — the eight newest **approved** cars across all
+registries, newest first (`-created_at`, `-id`), each a small card
+with the car's first photo (when it has one), its year and the
+registry's make/model, the registry name, and the date it was
+added, linking to the car's page. Pending and rejected cars never
+appear. No owner name or VIN is shown. The query lives in the
+`home` view (`recent_cars`); the markup is in `home.html` and the
+`.recent-*` styles in `base.html`. Three checks in verify.py pin
+the section's presence, the newest approved car's appearance,
+and a pending car's exclusion.
+
 ## "Last changed" date now maintained (Dec 15, 2026)
 
 Mark Freeman freshened his entry and reported the Last Changed
