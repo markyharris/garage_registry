@@ -1620,6 +1620,22 @@ try:
           and color_options[-1]
           == ("__other__", "Other — type it in below"),
           f"(got {color_options})")
+    country_options = select_options(add_html, "country") or []
+    check("other-dropdowns: country select has standards + Other",
+          country_options[0] == ("", "Not recorded")
+          and country_options[1] == ("United States", "United States")
+          and ("Canada", "Canada") in country_options
+          and country_options[-1]
+          == ("__other__", "Other — type it in below"),
+          f"(got {country_options})")
+    state_options = select_options(add_html, "state") or []
+    check("other-dropdowns: state select has standards + Other",
+          state_options[0] == ("", "Not recorded")
+          and ("California", "California") in state_options
+          and ("Missouri", "Missouri") in state_options
+          and state_options[-1]
+          == ("__other__", "Other — type it in below"),
+          f"(got {state_options})")
 
     # A submission using standard values saves them as-is.
     r = other_client.post("/r/fiat-x1-9/add/", {
@@ -1691,7 +1707,8 @@ try:
     # The cleanup command folds the known duplicate spellings.
     scratch = Car.objects.create(
         registry=reg, vin="ZZNORM1", fuel_delivery="Carburettor",
-        engine_size="1500 cc", curr_color_ext="rosso metalic")
+        engine_size="1500 cc", curr_color_ext="rosso metalic",
+        country="USA", state="CALIFORNIA")
     dcnf_before = Car.objects.filter(fuel_delivery="2x DCNF").count()
     _call_command("normalize_car_fields", "--apply",
                   stdout=_io.StringIO())
@@ -1705,6 +1722,12 @@ try:
     check("other-dropdowns: normalize folds rosso metalic",
           scratch.curr_color_ext == "Rosso Metallic",
           f"(got {scratch.curr_color_ext!r})")
+    check("other-dropdowns: normalize folds USA -> United States",
+          scratch.country == "United States",
+          f"(got {scratch.country!r})")
+    check("other-dropdowns: normalize folds CALIFORNIA -> California",
+          scratch.state == "California",
+          f"(got {scratch.state!r})")
     check("other-dropdowns: normalize leaves the oddballs alone",
           Car.objects.filter(fuel_delivery="2x DCNF").count()
           == dcnf_before)

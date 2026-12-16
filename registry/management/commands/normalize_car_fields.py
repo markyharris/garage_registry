@@ -65,17 +65,46 @@ CURRENT_COLOR_MAP = {
     "KZvaqMOeO": "",
 }
 
+COUNTRY_MAP = {
+    "USA": "United States",
+    "United States of America": "United States",
+    "CANADA": "Canada",
+    # A Swiss town and canton entered as the country; the same car's
+    # state field already says Switzerland.
+    "Duebendorf / Zuerich": "Switzerland",
+}
+
+STATE_MAP = {
+    "CA": "California",
+    "CALIFORNIA": "California",
+    "San Jose, CA": "California",
+    "MO": "Missouri",
+    "AZ": "Arizona",
+    "IL": "Illinois",
+    "NJ": "New Jersey",
+    "NY": "New York",
+    "OH": "Ohio",
+    "NH": "New Hampshire",
+    "Philadelphia, PA": "Pennsylvania",
+    "BC": "British Columbia",
+    # Not a state at all.
+    "Not Applicable": "",
+    "NOT APPLICABLE": "",
+}
+
 FIELD_MAPS = {
     "fuel_delivery": FUEL_DELIVERY_MAP,
     "engine_size": ENGINE_SIZE_MAP,
     "curr_color_ext": CURRENT_COLOR_MAP,
+    "country": COUNTRY_MAP,
+    "state": STATE_MAP,
 }
 
 
 class Command(BaseCommand):
-    help = ("Fold duplicate spellings in fuel delivery, engine size "
-            "and current exterior color into canonical values. "
-            "Dry run unless --apply is given.")
+    help = ("Fold duplicate spellings in fuel delivery, engine size, "
+            "current exterior color, country and state into canonical "
+            "values. Dry run unless --apply is given.")
 
     def add_arguments(self, parser):
         parser.add_argument(

@@ -532,6 +532,22 @@ the empty-Other refusal, an edit of a 2x DCNF car preserving its
 value through a save, and the normalize command's mapping run
 against scratch rows.
 
+**Country and state joined the same treatment on Dec 16, 2026**
+(Mark's follow-up approval): `country` and `state` are in the
+mixin's field dict too — country offers the 22 countries present
+in the cleaned data, state offers the 50 US states plus Puerto
+Rico, and everything else (Canadian provinces, Australian states,
+foreign regions) goes through Other, which preserves it. The
+normalize maps fold USA / United States of America → United
+States, CANADA → Canada, a Swiss town entered as the country
+("Duebendorf / Zuerich") → Switzerland; state abbreviations and
+case variants fold to full names (CA / CALIFORNIA / "San Jose,
+CA" → California, MO → Missouri, AZ → Arizona, IL → Illinois,
+NJ → New Jersey, NY → New York, OH → Ohio, NH → New Hampshire,
+"Philadelphia, PA" → Pennsylvania, BC → British Columbia) and
+"Not Applicable" blanks. Four more verify.py checks cover the two
+new selects and the country/state folds.
+
 ## VIN decoder (Research page tool)
 
 Added Dec 14, 2026, at Mark's request. Each X1/9 Research page
