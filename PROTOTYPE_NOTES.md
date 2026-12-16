@@ -733,6 +733,15 @@ car is eligible only once it has at least one photo
 (`photos__isnull=False` in both the home and car-list queries).
 Both places use the same rule, since they share the include.
 
+**Justified to the table's width (Dec 16, 2026, Mark's request):**
+the strip's cards flex to fill the full content width
+(`.recent-card { flex: 1 1 0 }`), so the row's right edge lands
+exactly on the table's right edge; and the per-page form carries
+`.per-page-form { text-align: right }` so the dropdown itself —
+not just its form — sits flush with that same right edge (the
+form measured ~10px wider than the select; text-align closes
+the gap).
+
 ## "Last changed" date now maintained (Dec 15, 2026)
 
 Mark Freeman freshened his entry and reported the Last Changed
