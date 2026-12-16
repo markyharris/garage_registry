@@ -757,6 +757,14 @@ to logged-in users. Logged-out visitors see no card at all on an
 unclaimed car (the "claimed by its owner" note still shows to
 everyone). Two checks pin both sides.
 
+**My cars photos (Dec 16, 2026, Mark's request):** each card on
+the My cars page now shows the car's first photo (120×90,
+clicking it opens the car page) when the car has one; cars
+without a photo show no image. The view prefetches photos; the
+layout is a `.my-car` flex row. Checks pin that a photo car
+renders its image exactly once and a photo-less car renders
+none.
+
 ## "Last changed" date now maintained (Dec 15, 2026)
 
 Mark Freeman freshened his entry and reported the Last Changed

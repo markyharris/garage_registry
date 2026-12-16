@@ -23,7 +23,9 @@
 {% endif %}
 
 {% for car in cars %}
-  <div class="card">
+  <div class="card my-car">
+    {% with photo=car.photos.first %}{% if photo %}<a class="my-car-photo" href="{% url 'registry:car_detail' car.registry.slug car.pk %}"><img src="{{ photo.image.url }}" alt="Photo of {{ car }}" loading="lazy"></a>{% endif %}{% endwith %}
+    <div class="my-car-body">
     <h2 style="margin-top:0">
       <a href="{% url 'registry:car_detail' car.registry.slug car.pk %}">{{ car.year }} {{ car.registry.make }} {{ car.registry.model }}</a>
       {% if car.moderation_status == "pending" %}<span class="tag">Pending moderator approval</span>{% endif %}
@@ -53,6 +55,7 @@
           </form>
       {% endif %}
     </p>
+    </div>
   </div>
 {% empty %}
   <p>You haven't claimed or submitted any cars yet. Browse a

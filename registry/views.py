@@ -721,6 +721,7 @@ def my_cars(request):
             Q(claimed_by=request.user) | Q(submitted_by=request.user)
         )
         .select_related("registry")
+        .prefetch_related("photos")
         .distinct()
     )
     claims = (

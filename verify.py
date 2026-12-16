@@ -2127,6 +2127,38 @@ _viewer.delete()
 check("claim-prompt viewer fixture cleaned up",
       not get_user_model().objects.filter(username="zzviewer").exists())
 
+# My cars shows the car's first photo when it has one (Mark's
+# request, Dec 16, 2026); a car without a photo shows none.
+_garage_user = get_user_model().objects.create_user(
+    username="zzgarage", password="zz-garage-pw")
+_garage_client = Client()
+_garage_client.force_login(_garage_user)
+_mc_photo = Car.objects.create(
+    registry=_fiat, vin="ZZMYPHOTO000001", year="ZZMYPHOTO",
+    submitted_by=_garage_user,
+    moderation_status=Car.ModerationStatus.APPROVED)
+Photo.objects.create(car=_mc_photo, image="cars/X19.jpg")
+_mc_plain = Car.objects.create(
+    registry=_fiat, vin="ZZMYNOPICT00001", year="ZZMYNOPICT",
+    submitted_by=_garage_user,
+    moderation_status=Car.ModerationStatus.APPROVED)
+try:
+    r = _garage_client.get("/my-cars/")
+    _mine = r.content.decode()
+    check("my cars page lists both fixture cars",
+          r.status_code == 200 and "ZZMYPHOTO" in _mine
+          and "ZZMYNOPICT" in _mine)
+    check("my cars shows the photo for a car that has one",
+          _mine.count("cars/X19.jpg") == 1)
+finally:
+    _mc_photo.delete()
+    _mc_plain.delete()
+    _garage_user.delete()
+check("my-cars fixtures cleaned up",
+      not Car.objects.filter(vin__startswith="ZZMY").exists()
+      and not get_user_model().objects.filter(
+          username="zzgarage").exists())
+
 print()
 if failures:
     print("FAILURES:", failures)
