@@ -2159,6 +2159,13 @@ check("my-cars fixtures cleaned up",
       and not get_user_model().objects.filter(
           username="zzgarage").exists())
 
+# Content column: 94% of the window, capped at 1800 px (Mark's
+# request, Dec 16, 2026) instead of the old fixed 960 px.
+r = Client().get("/")
+check("content column uses the 94% / 1800px rule",
+      r.status_code == 200
+      and "width: 94%; max-width: 1800px" in r.content.decode())
+
 print()
 if failures:
     print("FAILURES:", failures)

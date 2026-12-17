@@ -765,6 +765,14 @@ layout is a `.my-car` flex row. Checks pin that a photo car
 renders its image exactly once and a photo-less car renders
 none.
 
+**Content column widened (Dec 16, 2026, Mark's request):** the
+`main` column went from a fixed max-width of 960 px to
+`width: 94%; max-width: 1800px` (border-box), so tables use
+90–95% of the window on desktop — 1800 px on a 1920 screen —
+while the cap keeps lines sane on ultrawide monitors. All
+pages widen together, so the list page's strip/table/dropdown
+alignment is untouched. A check pins the new rule's presence.
+
 ## "Last changed" date now maintained (Dec 15, 2026)
 
 Mark Freeman freshened his entry and reported the Last Changed
