@@ -713,7 +713,7 @@ and a pending car's exclusion.
 
 The same strip also appears on each registry's own car list page
 (Mark asked for it there too, the same day): the `car_list` view
-passes that registry's eight newest approved cars, but only for
+passes that registry's newest approved cars, but only for
 the plain first page of the list — search results and filtered
 views don't carry it. The strip markup lives in one shared
 include, `registry/_recently_added.html`, used by both pages.
@@ -728,10 +728,19 @@ flex, search left, selector right); and the Recently added strip
 moved from below the pagination to above the car table.
 
 **One row, photos only (Dec 16, 2026, Mark's rule):** the strip
-shows at most **four** cars — one row at desktop width — and a
-car is eligible only once it has at least one photo
-(`photos__isnull=False` in both the home and car-list queries).
-Both places use the same rule, since they share the include.
+is a single row, and a car is eligible only once it has at least
+one photo (`photos__isnull=False` in both the home and car-list
+queries). Both places use the same rule, since they share the
+include.
+
+**Responsive card count (Dec 16, 2026, Mark's request):** the
+server sends up to **six** cards and the CSS in `base.html`
+shows as many as the window width allows, adding cards as the
+window widens and removing them as it narrows: 2 under 600 px,
+3 under 900 px, 4 at the in-between widths, 5 from 1400 px, and
+6 from 1750 px (nth-child rules plus media queries; the row no
+longer wraps). Checks pin the six rendered cards and the
+presence of the responsive rules.
 
 **Justified to the table's width (Dec 16, 2026, Mark's request):**
 the strip's cards flex to fill the full content width

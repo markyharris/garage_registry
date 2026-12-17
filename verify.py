@@ -2033,8 +2033,14 @@ try:
           "ZZRECENT" in _home)
     check("approved car without a photo stays out of Recently added",
           "ZZNOPHOTO" not in _home)
-    check("Recently added is a single row of four cards",
-          _home.count('class="recent-card"') == 4)
+    check("home renders up to six Recently added cards",
+          _home.count('class="recent-card"') == 6)
+    check("strip count adapts to window width (responsive CSS)",
+          ".recent-card:nth-child(n+5)" in _home
+          and "@media (min-width: 1400px)" in _home
+          and "@media (min-width: 1750px)" in _home
+          and "@media (max-width: 900px)" in _home
+          and "@media (max-width: 600px)" in _home)
     check("pending car stays out of Recently added",
           "ZZPENDING" not in _home)
 finally:
