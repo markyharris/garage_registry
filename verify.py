@@ -1812,6 +1812,8 @@ check("decoder: junk number reported plainly",
 r = client.get("/r/fiat-x1-9/research/")
 check("research page links the facts page",
       "/r/fiat-x1-9/research/x19-facts/" in r.content.decode())
+check("research page links the factory data page",
+      "/r/fiat-x1-9/research/factory-data/" in r.content.decode())
 check("research page labels its two sections",
       "From this registry" in r.content.decode()
       and "Outside sites" in r.content.decode())
@@ -1833,17 +1835,37 @@ check("facts page cites its sources",
 check("facts page counts the registry by year",
       "In this registry" in body and "266" in body)
 
+r = client.get("/r/fiat-x1-9/research/factory-data/")
+body = r.content.decode()
+check("factory data page 200", r.status_code == 200)
+check("factory data page gives paint codes by year",
+      "Rosso Arancio" in body and "Tramonto Arancio" in body)
+check("factory data page gives the engine table",
+      "L-Jetronic" in body and "1,498 cc" in body)
+check("factory data page links the factory books",
+      "fiat-x19-five-speed-data-and-characteristics" in body
+      and "fiat-x19-speciale-data-and-characteristics" in body)
+check("factory data page shows the color charts",
+      "1979-fiat-sports-car-colors.webp" in body
+      and "1988-ppg-bertone-chips.webp" in body)
+check("factory data page is honest on production",
+      "No factory year-by-year production table" in body)
+
 zz_registry = Registry.objects.create(
     name="Zz Other", slug="zz-other", make="Zz", model="Other")
 r = client.get("/r/zz-other/research/vin-decoder/")
 check("decoder: non-X1/9 registry 404s", r.status_code == 404)
 r = client.get("/r/zz-other/research/x19-facts/")
 check("facts page: non-X1/9 registry 404s", r.status_code == 404)
+r = client.get("/r/zz-other/research/factory-data/")
+check("factory data page: non-X1/9 registry 404s", r.status_code == 404)
 r = client.get("/r/zz-other/research/")
 check("research page of another registry has no decoder link",
       "vin-decoder" not in r.content.decode())
 check("research page of another registry has no facts link",
       "x19-facts" not in r.content.decode())
+check("research page of another registry has no factory data link",
+      "factory-data" not in r.content.decode())
 check("research page of another registry labels outside sites only",
       "Outside sites" in r.content.decode()
       and "From this registry" not in r.content.decode())

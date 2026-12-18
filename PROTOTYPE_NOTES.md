@@ -794,3 +794,27 @@ claims, mark-sold and moderation actions all keep it honest.
 Legacy values stand until a car's first save here. Photo-only
 changes don't save the car, so they don't move the date. Four
 checks in verify.py pin the behaviour.
+
+## X1/9 factory data page (Dec 18, 2026)
+
+New Research-section page at `/r/<slug>/research/factory-data/`
+(view `x19_factory_data`, X1/9-only like the facts page):
+factory paint codes by year, engine/gearbox/fuel offerings by
+year, links to the factory Data and Characteristics books at
+X1/9 Australia, and an honest production-numbers section (no
+factory year-by-year table exists in published sources).
+Research backing lives outside the repo at
+`~/workspace/xregistry/factory-data/` (notes plus local copies
+of both Data and Characteristics PDFs and the chart scans).
+
+**The 20 color-chart scans are NOT in git.** They are webp
+files under `registry/static/registry/factory/` locally, but
+the snapshot push cannot carry binaries, so at deploy time
+they are fetched onto the server from x19.com.au (curl into
+`~/garage_registry/registry/static/registry/factory/`, then
+collectstatic). If the charts ever 404 after a fresh clone or
+server move, re-fetch them — the URLs are the library paths
+under `https://www.x19.com.au/assets/library/paint-codes/`
+with the same file names. The two Data and Characteristics
+PDFs (45.8 MB and 60.9 MB) are deliberately not hosted; the
+page links to their library pages instead.

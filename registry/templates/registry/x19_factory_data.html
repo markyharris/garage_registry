@@ -1,0 +1,220 @@
+{% extends "registry/base.html" %}
+{% load static %}
+{% block title %}{{ registry.name }} — Factory data{% endblock %}
+{% block content %}
+<p><a href="{% url 'registry:registry_research' registry.slug %}">&larr; Back to Research</a></p>
+<h1>{% include "registry/_registry_logo.html" %}{{ registry.name }} — Factory data</h1>
+<p class="muted">What the factory itself published about the X1/9: the paint
+colors offered by year, the engine, gearbox and fuel-system offerings by year,
+and the factory specification books — plus an honest note on production
+numbers. Where a figure comes from a secondary source rather than a factory
+document, the page says so.</p>
+
+<div class="card">
+  <h2 style="margin-top:0">Engines, gearboxes and fuel, by year</h2>
+  <table>
+    <thead>
+      <tr><th>Variant</th><th>Years</th><th>Engine</th><th>Fuel system</th><th>Gearbox</th><th>Power</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1300, world</td><td>1972–78</td><td>1,290 cc (type 128 AS)</td><td>Weber 32 DMTR carburetor</td><td>4-speed</td><td>75 PS at 6,000 rpm</td></tr>
+      <tr><td>1300, US</td><td>1974–78</td><td>1,290 cc</td><td>Carburetor, US emissions equipment</td><td>4-speed</td><td>63 hp (1974), 61 hp (1975–78)</td></tr>
+      <tr><td>1500, world</td><td>1979–89 (Europe from late 1978)</td><td>1,498 cc (type 138)</td><td>Weber 34 DATR carburetor</td><td>5-speed</td><td>85 PS at 6,000 rpm</td></tr>
+      <tr><td>1500, US</td><td>1979</td><td>1,498 cc</td><td>Carburetor</td><td>5-speed</td><td>67 hp</td></tr>
+      <tr><td>1500, US</td><td>1980–89</td><td>1,498 cc</td><td>Bosch L-Jetronic fuel injection</td><td>5-speed</td><td>75 hp</td></tr>
+    </tbody>
+  </table>
+  <p>Fuel injection was a US-market fitment: it arrived on California cars in
+  1980 and on federal (49-state) cars in 1981, paired with a catalytic
+  converter and unleaded fuel. European cars kept the carburetor to the end of
+  production in 1989. Both engines are Fiat overhead-cam fours — the 1300 is
+  the Fiat 128 unit, the 1500 comes from the Fiat Ritmo (Strada in the US).</p>
+  <p class="muted">Sources: Wikipedia, “Fiat X1/9” (technical specifications
+  and US model-year tables); Fiat X1/9 Data and Characteristics books, below.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Factory colors by year</h2>
+  <p>The Fiat and Bertone paint codes, by the years each color was offered.
+  Two-tone cars (1982 on) carry both codes. A dash means the Italian color
+  name is not recorded in the table this comes from.</p>
+  <table>
+    <thead>
+      <tr><th>Years</th><th>Color</th><th>Code</th><th>Name</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1974–76</td><td>Green</td><td>358</td><td>—</td></tr>
+      <tr><td>1974</td><td>Yellow</td><td>272</td><td>—</td></tr>
+      <tr><td>1974</td><td>Blue</td><td>426</td><td>—</td></tr>
+      <tr><td>1974</td><td>Orange-Red</td><td>474</td><td>—</td></tr>
+      <tr><td>1975–76</td><td>Yellow</td><td>297</td><td>Giallo</td></tr>
+      <tr><td>1975–76</td><td>Sunset Orange</td><td>299</td><td>Tramonto Arancio</td></tr>
+      <tr><td>1975</td><td>Green</td><td>397</td><td>—</td></tr>
+      <tr><td>1977–78</td><td>Metallic Green</td><td>390</td><td>—</td></tr>
+      <tr><td>1977–78</td><td>Metallic Orange</td><td>190</td><td>—</td></tr>
+      <tr><td>1977–80</td><td>Metallic Blue</td><td>447</td><td>—</td></tr>
+      <tr><td>1978–81</td><td>Yellow</td><td>275</td><td>—</td></tr>
+      <tr><td>1978–82</td><td>Metallic Black</td><td>813</td><td>Nero Met</td></tr>
+      <tr><td>1978–83</td><td>Orange-Red</td><td>171</td><td>Rosso Arancio</td></tr>
+      <tr><td>1979–80</td><td>Metallic Light Red</td><td>853</td><td>Rosso Met</td></tr>
+      <tr><td>1979–81</td><td>Gold</td><td>589</td><td>—</td></tr>
+      <tr><td>1980–81</td><td>Silver</td><td>656</td><td>Argento</td></tr>
+      <tr><td>1980–81</td><td>Metallic Mid Blue</td><td>835</td><td>—</td></tr>
+      <tr><td>1982–85</td><td>Silver over Metallic Charcoal</td><td>656 / 900</td><td>Argento / Grigio Scuro Met</td></tr>
+      <tr><td>1983</td><td>Yellow over Black</td><td>? / ?</td><td>—</td></tr>
+      <tr><td>1984–85</td><td>Metallic Champagne over Metallic Brown</td><td>866 / 791</td><td>Colorado Brown Met / Dark African Sand Met</td></tr>
+      <tr><td>1985</td><td>Red over Metallic Charcoal</td><td>886 / 900</td><td>Rosso / Grigio Scuro Met</td></tr>
+      <tr><td>1985–86</td><td>Red over Metallic Charcoal</td><td>171 / 900</td><td>Rosso / Grigio Scuro Met</td></tr>
+      <tr><td>1985–86</td><td>Metallic Light Blue over Metallic Mid Blue</td><td>872 / 835</td><td>Polar Ice Met / Blue Met</td></tr>
+      <tr><td>1986–87</td><td>Black</td><td>601</td><td>Nero</td></tr>
+      <tr><td>1986–87</td><td>Metallic Red</td><td>861</td><td>—</td></tr>
+      <tr><td>1986–87</td><td>Metallic Taupe over Black</td><td>809 / 601</td><td>Grigio Chiaro Met / Nero</td></tr>
+      <tr><td>1986–87</td><td>Red over Black</td><td>886 / 601</td><td>Rosso / Nero</td></tr>
+      <tr><td>1986–88</td><td>Red</td><td>886</td><td>Rosso</td></tr>
+    </tbody>
+  </table>
+  <p>One gap in the factory record: the 1988–89 Mica Red (code 408) and Mica
+  Blue (code 407) are Bertone colors that never appear in Fiat paint
+  catalogues. They turn up in Volvo catalogues instead — the Volvo 780 was
+  built and painted by Bertone in the same plant, in the same colors, under
+  the same codes.</p>
+  <p class="muted">Source: the Fiat and Bertone paint-code table carried in
+  Wikipedia, “Fiat X1/9” (older revision, preserved at
+  tractors.fandom.com/wiki/Fiat_X1/9). Verify a code against the charts below
+  or a factory chart before ordering paint.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">The color charts</h2>
+  <p>Period charts, scanned by X1/9 Australia and reproduced here with thanks.
+  Click any chart to see it full size. The two Fiat Motors of North America
+  charts are factory publications; the PPG (Ditzler) and Dulux charts are
+  paint-company charts keyed to the factory codes.</p>
+  <div style="display:flex; flex-wrap:wrap; gap:18px;">
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1979-fiat-sports-car-colors.webp' %}"><img src="{% static 'registry/factory/1979-fiat-sports-car-colors.webp' %}" alt="1979 Fiat Sports Car Colors dealer chart" style="width:220px;"></a>
+      <figcaption class="muted">1979 Fiat Sports Car Colors — Fiat Motors of North America dealer chart (X1/9 and 124 Spider 2000)</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/fiat-x19-five-speed-paint-chips.webp' %}"><img src="{% static 'registry/factory/fiat-x19-five-speed-paint-chips.webp' %}" alt="Fiat X1/9 Five Speed factory paint chip card" style="width:220px;"></a>
+      <figcaption class="muted">Fiat X1/9 Five Speed factory paint chip card</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1971-79-fiat-color-guide.webp' %}"><img src="{% static 'registry/factory/1971-79-fiat-color-guide.webp' %}" alt="Fiat Car Color Guide 1971 to 1979" style="width:220px;"></a>
+      <figcaption class="muted">Fiat Car Color Guide 1971–1979 — Fiat Motors of North America</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1977-ppg-imported-car-colors-chips.webp' %}"><img src="{% static 'registry/factory/1977-ppg-imported-car-colors-chips.webp' %}" alt="1977 PPG imported car colors, chips" style="width:220px;"></a>
+      <figcaption class="muted">1977 PPG Imported — color chips</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1977-ppg-imported-car-colors-codes.webp' %}"><img src="{% static 'registry/factory/1977-ppg-imported-car-colors-codes.webp' %}" alt="1977 PPG imported car colors, codes" style="width:220px;"></a>
+      <figcaption class="muted">1977 PPG Imported — code listing</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1978-ppg-imported-car-colors-chips.webp' %}"><img src="{% static 'registry/factory/1978-ppg-imported-car-colors-chips.webp' %}" alt="1978 PPG imported car colors, chips" style="width:220px;"></a>
+      <figcaption class="muted">1978 PPG Imported — color chips</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1979-ppg-european-import-chips.webp' %}"><img src="{% static 'registry/factory/1979-ppg-european-import-chips.webp' %}" alt="1979 PPG European import colors, chips" style="width:220px;"></a>
+      <figcaption class="muted">1979 PPG European — color chips</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1979-ppg-european-import-codes.webp' %}"><img src="{% static 'registry/factory/1979-ppg-european-import-codes.webp' %}" alt="1979 PPG European import colors, codes" style="width:220px;"></a>
+      <figcaption class="muted">1979 PPG European — code listing</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1980-ppg-european-import-chips.webp' %}"><img src="{% static 'registry/factory/1980-ppg-european-import-chips.webp' %}" alt="1980 PPG European import colors, chips" style="width:220px;"></a>
+      <figcaption class="muted">1980 PPG European — color chips</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1980-ppg-european-import-codes.webp' %}"><img src="{% static 'registry/factory/1980-ppg-european-import-codes.webp' %}" alt="1980 PPG European import colors, codes" style="width:220px;"></a>
+      <figcaption class="muted">1980 PPG European — code listing</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1981-ppg-european-import-chips.webp' %}"><img src="{% static 'registry/factory/1981-ppg-european-import-chips.webp' %}" alt="1981 PPG European import colors, chips" style="width:220px;"></a>
+      <figcaption class="muted">1981 PPG European — color chips</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1981-ppg-european-import-codes.webp' %}"><img src="{% static 'registry/factory/1981-ppg-european-import-codes.webp' %}" alt="1981 PPG European import colors, codes" style="width:220px;"></a>
+      <figcaption class="muted">1981 PPG European — code listing</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1984-ppg-european-import-chips.webp' %}"><img src="{% static 'registry/factory/1984-ppg-european-import-chips.webp' %}" alt="1984 PPG European import colors, chips" style="width:220px;"></a>
+      <figcaption class="muted">1984 PPG European — chips; the first year Bertone is listed separately from Fiat</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1986-ppg-misc-import-chips.webp' %}"><img src="{% static 'registry/factory/1986-ppg-misc-import-chips.webp' %}" alt="1986 PPG miscellaneous import colors, chips" style="width:220px;"></a>
+      <figcaption class="muted">1986 PPG Misc. Import — Bertone chips</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1986-bertone-two-tone-colors.webp' %}"><img src="{% static 'registry/factory/1986-bertone-two-tone-colors.webp' %}" alt="1986 Bertone two-tone color combinations" style="width:220px;"></a>
+      <figcaption class="muted">1986 Bertone two-tone combinations</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1987-ppg-misc-import-chips.webp' %}"><img src="{% static 'registry/factory/1987-ppg-misc-import-chips.webp' %}" alt="1987 PPG miscellaneous import colors, chips" style="width:220px;"></a>
+      <figcaption class="muted">1987 PPG Misc. Import — Bertone chips</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1987-bertone-two-tone-colors.webp' %}"><img src="{% static 'registry/factory/1987-bertone-two-tone-colors.webp' %}" alt="1987 Bertone two-tone color combinations" style="width:220px;"></a>
+      <figcaption class="muted">1987 Bertone two-tone combinations</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1988-ppg-bertone-chips.webp' %}"><img src="{% static 'registry/factory/1988-ppg-bertone-chips.webp' %}" alt="1988 PPG Bertone color chart" style="width:220px;"></a>
+      <figcaption class="muted">1988 PPG Bertone chart — includes Mica Blue 407 and Mica Red 408</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/1988-dulux-bertone-x19-codes.webp' %}"><img src="{% static 'registry/factory/1988-dulux-bertone-x19-codes.webp' %}" alt="1988 Dulux color codes for the Bertone X1/9" style="width:220px;"></a>
+      <figcaption class="muted">1988 Dulux codes for the Bertone X1/9 (Fiat service bulletin, Australia)</figcaption>
+    </figure>
+    <figure style="margin:0; width:220px;">
+      <a href="{% static 'registry/factory/toho-x19-japanese-colour-chart.webp' %}"><img src="{% static 'registry/factory/toho-x19-japanese-colour-chart.webp' %}" alt="Toho Motors Japanese market X1/9 color chart" style="width:220px;"></a>
+      <figcaption class="muted">Toho Motors color chart — Japanese-market cars</figcaption>
+    </figure>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">The factory books</h2>
+  <p>Fiat published a “Data and Characteristics” book for each version of the
+  car — the factory specification reference for workshops, covering the
+  engine, fuel system, clutch and gearbox, suspension, steering, brakes,
+  electrics, torques and servicing data. Free PDF scans are hosted by
+  X1/9 Australia:</p>
+  <p>
+    <a href="https://www.x19.com.au/manuals/fiat-x19-speciale-data-and-characteristics.php" target="_blank" rel="noopener noreferrer">Fiat X1/9 Speciale — Data and Characteristics</a><br>
+    <span class="muted">The 1300 book: 1,290 cc type 128 AS engine, four-speed
+    gearbox. 47 pages, PDF 60.9 MB.</span>
+  </p>
+  <p>
+    <a href="https://www.x19.com.au/manuals/fiat-x19-five-speed-data-and-characteristics.php" target="_blank" rel="noopener noreferrer">Fiat X1/9 Five Speed — Data and Characteristics</a><br>
+    <span class="muted">The 1500 book: 1,498 cc type 138 engine, Weber 34 DATR
+    carburetor, five-speed transaxle. 52 pages, PDF 45.8 MB.</span>
+  </p>
+  <p>The same library holds the factory service manuals, parts catalogues
+  (including the factory spare parts catalogue and the 1986 Bertone body parts
+  catalogue), owner’s manuals and wiring diagrams:
+  <a href="https://www.x19.com.au/library.php" target="_blank" rel="noopener noreferrer">X1/9 Australia technical library</a>.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Production numbers — what is actually known</h2>
+  <p>No factory year-by-year production table has ever been published, as far
+  as we can find — if one survives, it is in the Fiat or Bertone archives.
+  What exists in print is era totals, and they do not quite agree:</p>
+  <table>
+    <thead>
+      <tr><th>Figure</th><th>Number</th><th>Source</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Fiat era, 1972–82</td><td>~140,500</td><td>Phil Ward, Fiat X1/9 — A Collector’s Guide</td></tr>
+      <tr><td>Bertone era, 1982–89</td><td>~19,500</td><td>Phil Ward</td></tr>
+      <tr><td>Total, all years</td><td>~150,000</td><td>Fiat Heritage (the factory’s own heritage arm)</td></tr>
+    </tbody>
+  </table>
+  <p>The <a href="{% url 'registry:x19_facts' registry.slug %}">facts &amp; history page</a>
+  has the fuller discussion, including the 1300 / 1500 split and the other
+  totals in print. If you hold a factory document with year-by-year figures,
+  the registry would love to hear from you.</p>
+</div>
+{% endblock %}

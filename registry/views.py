@@ -551,6 +551,25 @@ def x19_facts(request, slug):
     )
 
 
+def x19_factory_data(request, slug):
+    """Public X1/9 factory data page, linked from the Research page:
+    paint codes and color charts by year, engine / gearbox / fuel
+    offerings by year, the factory Data and Characteristics books,
+    and the state of production numbers. X1/9 only, like the facts
+    page. Content is curated in the template with sources named;
+    the color chart scans are static files under
+    registry/static/registry/factory/ (fetched onto the server at
+    deploy time — they are not in git, see PROTOTYPE_NOTES)."""
+    registry = get_object_or_404(Registry, slug=slug)
+    if registry.model.strip().upper() != "X1/9":
+        raise Http404
+    return render(
+        request,
+        "registry/x19_factory_data.html",
+        {"registry": registry},
+    )
+
+
 # ---------------------------------------------------------------- accounts
 
 def signup(request):
