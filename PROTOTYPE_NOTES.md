@@ -810,11 +810,19 @@ of both Data and Characteristics PDFs and the chart scans).
 **The 20 color-chart scans are NOT in git.** They are webp
 files under `registry/static/registry/factory/` locally, but
 the snapshot push cannot carry binaries, so at deploy time
-they are fetched onto the server from x19.com.au (curl into
+they are placed on the server by hand. Do NOT try to curl
+them from a PythonAnywhere console: the free-tier proxy
+whitelist blocks x19.com.au (403 from the squid proxy,
+learned Dec 18, 2026). What worked: upload the 20 files via
+the Files tab into
 `~/garage_registry/registry/static/registry/factory/`, then
-collectstatic). If the charts ever 404 after a fresh clone or
-server move, re-fetch them — the URLs are the library paths
-under `https://www.x19.com.au/assets/library/paint-codes/`
-with the same file names. The two Data and Characteristics
+collectstatic. If the charts ever 404 after a fresh clone or
+server move, re-upload them the same way — local copies live
+in `~/workspace/xregistry/factory-data/paint/`. Also learned
+Dec 18, 2026: after this deploy the web app kept serving the
+old code through two Reload clicks and a WSGI touch, then
+picked the new code up on its own a few minutes later —
+verify live, and give a reload several minutes before
+concluding it failed. The two Data and Characteristics
 PDFs (45.8 MB and 60.9 MB) are deliberately not hosted; the
 page links to their library pages instead.
